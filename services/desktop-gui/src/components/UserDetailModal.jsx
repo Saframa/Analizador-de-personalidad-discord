@@ -13,7 +13,8 @@ import {
   Save,
   Filter,
   Heart,
-  ThumbsDown
+  ThumbsDown,
+  Plus
 } from 'lucide-react';
 import { fetchUserDetail, uploadAvatar, updateUserData } from '../api';
 
@@ -47,7 +48,89 @@ export default function UserDetailModal({ userId, onClose, onOpenChat }) {
   const [isEditingMeta, setIsEditingMeta] = useState(false);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editNicknames, setEditNicknames] = useState('');
+  const [newLikeInput, setNewLikeInput] = useState('');
+  const [newDislikeInput, setNewDislikeInput] = useState('');
+  const [showAddLike, setShowAddLike] = useState(false);
+  const [showAddDislike, setShowAddDislike] = useState(false);
   const fileInputRef = useRef(null);
+
+  const handleRemoveLike = async (likeToRemove) => {
+    const curLikes = user?.preferences?.likes || [];
+    const curDislikes = user?.preferences?.dislikes || [];
+    const nextLikes = curLikes.filter((l) => l !== likeToRemove);
+    try {
+      await updateUserData(userId, { likes: nextLikes, dislikes: curDislikes });
+      setUser((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, likes: nextLikes },
+      }));
+    } catch (err) {
+      alert(`Error al eliminar gusto: ${err.message}`);
+    }
+  };
+
+  const handleRemoveDislike = async (dislikeToRemove) => {
+    const curLikes = user?.preferences?.likes || [];
+    const curDislikes = user?.preferences?.dislikes || [];
+    const nextDislikes = curDislikes.filter((d) => d !== dislikeToRemove);
+    try {
+      await updateUserData(userId, { likes: curLikes, dislikes: nextDislikes });
+      setUser((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, dislikes: nextDislikes },
+      }));
+    } catch (err) {
+      alert(`Error al eliminar aversión: ${err.message}`);
+    }
+  };
+
+  const handleAddLike = async () => {
+    const val = newLikeInput.trim();
+    if (!val) return;
+    const curLikes = user?.preferences?.likes || [];
+    const curDislikes = user?.preferences?.dislikes || [];
+    if (curLikes.some((l) => l.toLowerCase() === val.toLowerCase())) {
+      setNewLikeInput('');
+      setShowAddLike(false);
+      return;
+    }
+    const nextLikes = [...curLikes, val];
+    try {
+      await updateUserData(userId, { likes: nextLikes, dislikes: curDislikes });
+      setUser((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, likes: nextLikes },
+      }));
+      setNewLikeInput('');
+      setShowAddLike(false);
+    } catch (err) {
+      alert(`Error al agregar gusto: ${err.message}`);
+    }
+  };
+
+  const handleAddDislike = async () => {
+    const val = newDislikeInput.trim();
+    if (!val) return;
+    const curLikes = user?.preferences?.likes || [];
+    const curDislikes = user?.preferences?.dislikes || [];
+    if (curDislikes.some((d) => d.toLowerCase() === val.toLowerCase())) {
+      setNewDislikeInput('');
+      setShowAddDislike(false);
+      return;
+    }
+    const nextDislikes = [...curDislikes, val];
+    try {
+      await updateUserData(userId, { likes: curLikes, dislikes: nextDislikes });
+      setUser((prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, dislikes: nextDislikes },
+      }));
+      setNewDislikeInput('');
+      setShowAddDislike(false);
+    } catch (err) {
+      alert(`Error al agregar aversión: ${err.message}`);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -298,7 +381,7 @@ export default function UserDetailModal({ userId, onClose, onOpenChat }) {
                   <div className="text-slate-500 text-[11px]">Palabras Totales</div>
                   <div className="text-sm font-bold text-slate-200 mt-0.5 flex items-center space-x-1.5">
                     <BookOpen size={14} className="text-emerald-400" />
-                    <span>{(lexicon.total_words || 0).toLocaleString()}</span>
+                    <span>{(lexicon.total_words || user?.total_words_spoken || user?.words_count || 0).toLocaleString()}</span>
                   </div>
                 </div>
                 <div>
@@ -444,60 +527,148 @@ export default function UserDetailModal({ userId, onClose, onOpenChat }) {
                   )}
                 </div>
 
-                {/* Gustos y Preferencias Reales (Likes y Dislikes) */}
-                {((likes && likes.length > 0) || (dislikes && dislikes.length > 0)) && (
-                  <div className="p-4 rounded-xs bg-dark-850 border border-dark-700 space-y-3.5">
-                    <div className="border-b border-dark-700/60 pb-2.5 flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        <Heart size={16} className="text-rose-400" />
-                        <h3 className="font-semibold text-slate-200 text-sm">
-                          Gustos y Preferencias Reales
-                        </h3>
+                {/* Gustos y Preferencias Reales (Likes y Dislikes - Gestionables) */}
+                <div className="p-4 rounded-xs bg-dark-850 border border-dark-700 space-y-3.5">
+                  <div className="border-b border-dark-700/60 pb-2.5 flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Heart size={16} className="text-rose-400" />
+                      <h3 className="font-semibold text-slate-200 text-sm">
+                        Gustos y Preferencias Reales
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-slate-500">
+                      Detectados en llamadas · Haz clic en la × para eliminar o agrega nuevos
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Sección Likes */}
+                    <div>
+                      <div className="text-xs font-semibold text-emerald-400 mb-2 flex items-center justify-between">
+                        <span>❤️ Cosas que le gustan / Pasiones:</span>
+                        {!showAddLike ? (
+                          <button
+                            onClick={() => setShowAddLike(true)}
+                            className="text-[11px] text-emerald-400 hover:text-emerald-300 flex items-center space-x-1 px-1.5 py-0.5 rounded-xs bg-emerald-950/40 border border-emerald-800/40"
+                          >
+                            <Plus size={11} />
+                            <span>Agregar</span>
+                          </button>
+                        ) : (
+                          <div className="flex items-center space-x-1.5">
+                            <input
+                              type="text"
+                              value={newLikeInput}
+                              onChange={(e) => setNewLikeInput(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleAddLike()}
+                              placeholder="Ej: Rocket League..."
+                              className="px-2 py-0.5 text-[11px] rounded-xs bg-dark-800 border border-dark-600 text-slate-200 focus:outline-none focus:border-emerald-500 w-36"
+                              autoFocus
+                            />
+                            <button
+                              onClick={handleAddLike}
+                              className="px-2 py-0.5 text-[11px] bg-emerald-700 hover:bg-emerald-600 text-white rounded-xs font-medium"
+                            >
+                              Guardar
+                            </button>
+                            <button
+                              onClick={() => { setShowAddLike(false); setNewLikeInput(''); }}
+                              className="p-0.5 text-slate-400 hover:text-slate-200"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <span className="text-[11px] text-slate-500">
-                        Detectados en conversaciones
-                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {likes && likes.length > 0 ? (
+                          likes.map((like, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-xs bg-emerald-950/40 border border-emerald-700/50 text-emerald-300 text-xs font-medium group"
+                            >
+                              <span>{like}</span>
+                              <button
+                                onClick={() => handleRemoveLike(like)}
+                                className="text-emerald-500 hover:text-rose-400 opacity-60 hover:opacity-100 transition-opacity ml-0.5"
+                                title="Eliminar gusto"
+                              >
+                                <X size={12} />
+                              </button>
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-slate-500 italic">
+                            No se han registrado gustos confirmados aún.
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="space-y-3">
-                      {likes && likes.length > 0 && (
-                        <div>
-                          <div className="text-xs font-semibold text-emerald-400 mb-1.5 flex items-center space-x-1.5">
-                            <span>❤️ Cosas que le gustan / Pasiones:</span>
+                    {/* Sección Dislikes */}
+                    <div>
+                      <div className="text-xs font-semibold text-rose-400 mb-2 flex items-center justify-between">
+                        <span>❌ Cosas que le desagradan / No le gustan:</span>
+                        {!showAddDislike ? (
+                          <button
+                            onClick={() => setShowAddDislike(true)}
+                            className="text-[11px] text-rose-400 hover:text-rose-300 flex items-center space-x-1 px-1.5 py-0.5 rounded-xs bg-rose-950/40 border border-rose-800/40"
+                          >
+                            <Plus size={11} />
+                            <span>Agregar</span>
+                          </button>
+                        ) : (
+                          <div className="flex items-center space-x-1.5">
+                            <input
+                              type="text"
+                              value={newDislikeInput}
+                              onChange={(e) => setNewDislikeInput(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleAddDislike()}
+                              placeholder="Ej: Manteca..."
+                              className="px-2 py-0.5 text-[11px] rounded-xs bg-dark-800 border border-dark-600 text-slate-200 focus:outline-none focus:border-rose-500 w-36"
+                              autoFocus
+                            />
+                            <button
+                              onClick={handleAddDislike}
+                              className="px-2 py-0.5 text-[11px] bg-rose-700 hover:bg-rose-600 text-white rounded-xs font-medium"
+                            >
+                              Guardar
+                            </button>
+                            <button
+                              onClick={() => { setShowAddDislike(false); setNewDislikeInput(''); }}
+                              className="p-0.5 text-slate-400 hover:text-slate-200"
+                            >
+                              <X size={12} />
+                            </button>
                           </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {likes.map((like, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2.5 py-1 rounded-xs bg-emerald-950/40 border border-emerald-700/50 text-emerald-300 text-xs font-medium"
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {dislikes && dislikes.length > 0 ? (
+                          dislikes.map((dislike, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-xs bg-rose-950/40 border border-rose-700/50 text-rose-300 text-xs font-medium group"
+                            >
+                              <span>{dislike}</span>
+                              <button
+                                onClick={() => handleRemoveDislike(dislike)}
+                                className="text-rose-500 hover:text-rose-300 opacity-60 hover:opacity-100 transition-opacity ml-0.5"
+                                title="Eliminar aversión"
                               >
-                                {like}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {dislikes && dislikes.length > 0 && (
-                        <div>
-                          <div className="text-xs font-semibold text-rose-400 mb-1.5 flex items-center space-x-1.5">
-                            <span>❌ Cosas que le desagradan / No le gustan:</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {dislikes.map((dislike, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2.5 py-1 rounded-xs bg-rose-950/40 border border-rose-700/50 text-rose-300 text-xs font-medium"
-                              >
-                                {dislike}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                                <X size={12} />
+                              </button>
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-slate-500 italic">
+                            No se han registrado aversiones confirmadas aún.
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                )}
+                </div>
 
                 {/* Diccionario de Palabras Utilizadas */}
                 <div className="p-4 rounded-xs bg-dark-850 border border-dark-700 space-y-3.5">

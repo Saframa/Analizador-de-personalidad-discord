@@ -33,6 +33,7 @@ from core.contracts.models import (
 from core.profiler.gemini_analyzer import GeminiSessionEvaluation
 from core.profiler.metrics import ConversationalMetrics, SessionSocialTemporalMetrics
 from core.profiler.lexicon_manager import LexiconManager
+from core.profiler.preference_cleaner import clean_preferences_dict
 
 
 
@@ -339,7 +340,7 @@ def synthesize_preferences(
 ) -> UserPreferences:
     """
     Sintetiza de forma acumulativa y longitudinal los gustos (likes) y aversiones (dislikes).
-    Elimina contradicciones si una nueva evaluación invierte el sentimiento hacia un ítem.
+    Limpia ruido, fragmentos de oraciones y elimina contradicciones.
     """
     prev_likes = prev_preferences.likes if prev_preferences else []
     prev_dislikes = prev_preferences.dislikes if prev_preferences else []
@@ -347,19 +348,23 @@ def synthesize_preferences(
     new_likes = getattr(evaluation, "likes", []) or []
     new_dislikes = getattr(evaluation, "dislikes", []) or []
 
-    merged_likes = merge_unique_strings(prev_likes, new_likes, max_items=25)
-    merged_dislikes = merge_unique_strings(prev_dislikes, new_dislikes, max_items=25)
+    # Combinar preservando historial
+    raw_combined_likes = merge_unique_strings(prev_likes, new_likes, max_items=25)
+    raw_combined_dislikes = merge_unique_strings(prev_dislikes, new_dislikes, max_items=25)
 
-    # Si un nuevo gusto explícito contradice uno anterior, priorizar lo más reciente
+    # Si un nuevo gusto/disgusto explícito contradice uno anterior, priorizar lo más reciente
     new_likes_lower = {l.lower() for l in new_likes}
     new_dislikes_lower = {d.lower() for d in new_dislikes}
 
-    final_likes = [l for l in merged_likes if l.lower() not in new_dislikes_lower]
-    final_dislikes = [d for d in merged_dislikes if d.lower() not in new_likes_lower]
+    interm_likes = [l for l in raw_combined_likes if l.lower() not in new_dislikes_lower]
+    interm_dislikes = [d for d in raw_combined_dislikes if d.lower() not in new_likes_lower]
+
+    # Sanitización y normalización estricta de entidades
+    clean_likes, clean_dislikes = clean_preferences_dict(interm_likes, interm_dislikes, max_items=20)
 
     return UserPreferences(
-        likes=final_likes,
-        dislikes=final_dislikes,
+        likes=clean_likes,
+        dislikes=clean_dislikes,
     )
 
 
@@ -378,6 +383,21 @@ class ProfileSynthesizer:
             return None
         with open(profile_path, "r", encoding="utf-8") as f:
             return UserProfile.model_validate_json(f.read())
+
+    def get_user_cumulative_words(self, user_id: str) -> int:
+        """Obtiene la cantidad total histórica de palabras registradas para el usuario en SQLite si existe."""
+        db_path = os.path.join(self.storage_dir, "profiler.db")
+        if os.path.exists(db_path):
+            try:
+                import sqlite3
+                conn = sqlite3.connect(db_path)
+                res = conn.execute("SELECT SUM(words_count) FROM session_participants WHERE user_id = ?", (user_id,)).fetchone()
+                conn.close()
+                if res and res[0] is not None:
+                    return int(res[0])
+            except Exception:
+                pass
+        return 0
 
     def discover_clean_samples(self, user_id: str) -> List[str]:
         """Detecta muestras de voz limpias disponibles en storage/clean_samples/<user_id>/."""
@@ -416,13 +436,20 @@ class ProfileSynthesizer:
 
         sorted_vocab = dict(sorted(current_vocab.items(), key=lambda item: item[1], reverse=True))
         total_unique_words = len(sorted_vocab)
-        total_words_spoken = sum(sorted_vocab.values())
+        
+        # Base acumulada histórica de palabras para evitar reinicios o desincronizaciones
+        db_words = self.get_user_cumulative_words(user_id)
+        existing_words = getattr(existing, "total_words_spoken", 0) if existing else 0
+        lex_words = int(lex_data.get("total_words_spoken", 0)) if lex_data else 0
+        base_accum = max(db_words, existing_words, lex_words)
+        raw_words_spoken = base_accum + session_metrics.total_words
 
         self.lexicon_mgr.save_lexicon(user_id, {
             "user_id": user_id,
             "username": username,
-            "total_words_spoken": total_words_spoken,
+            "total_words_spoken": raw_words_spoken if raw_words_spoken > 0 else sum(sorted_vocab.values()),
             "total_unique_words": total_unique_words,
+            "vocabulary_words_count": sum(sorted_vocab.values()),
             "last_updated": now.isoformat(),
             "vocabulary": sorted_vocab,
         })
@@ -510,6 +537,7 @@ class ProfileSynthesizer:
                 total_sessions_analyzed=1,
                 total_speaking_seconds=round(session_metrics.total_speaking_seconds, 2),
                 total_unique_words=total_unique_words,
+                total_words_spoken=raw_words_spoken if raw_words_spoken > 0 else sum(sorted_vocab.values()),
                 big_five=big_five,
                 communication_style=comm_style,
                 group_role=group_role,
@@ -632,6 +660,7 @@ class ProfileSynthesizer:
                 total_sessions_analyzed=n_prev + 1,
                 total_speaking_seconds=round(existing.total_speaking_seconds + session_metrics.total_speaking_seconds, 2),
                 total_unique_words=total_unique_words,
+                total_words_spoken=raw_words_spoken if raw_words_spoken > 0 else sum(sorted_vocab.values()),
                 big_five=big_five,
                 communication_style=comm_style,
                 group_role=group_role,

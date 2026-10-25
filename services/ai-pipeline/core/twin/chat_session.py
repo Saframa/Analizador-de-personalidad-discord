@@ -66,12 +66,12 @@ class DigitalTwinChat:
         # extraer automáticamente el corpus completo de audios grabados por el bot
         if few_shot_dialogues is None and self.base_storage_dir:
             few_shot_dialogues = extract_corpus_dialogues(
-                self.base_storage_dir, self.profile.user_id, max_dialogues=15
+                self.base_storage_dir, self.profile.user_id, max_dialogues=6
             )
 
         if verbatim_quotes is None and self.base_storage_dir:
             verbatim_quotes = extract_corpus_verbatim_quotes(
-                self.base_storage_dir, self.profile.user_id, max_quotes=10
+                self.base_storage_dir, self.profile.user_id, max_quotes=5
             )
 
         self.few_shot_dialogues = few_shot_dialogues

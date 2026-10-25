@@ -4,6 +4,7 @@ Verifica que cuando Gemini API falla o agota la cuota diaria (429 Quota Exceeded
 el sistema delega automáticamente la respuesta a la API de LLaMA (Groq/OpenRouter/Ollama).
 """
 
+import os
 from unittest.mock import MagicMock, patch
 import pytest
 from datetime import datetime, timezone
@@ -73,25 +74,26 @@ def test_llama_client_availability():
 
 def test_llama_client_groq_call():
     """Verifica que LlamaClient invoque la API de Groq correctamente."""
-    client = LlamaClient(api_key="gsk_test_key")
-    mock_groq = MagicMock()
-    mock_completion = MagicMock()
-    mock_completion.choices = [MagicMock(message=MagicMock(content="¡Qué hacés bo! Todo tranqui."))]
-    mock_groq.chat.completions.create.return_value = mock_completion
-    client._groq_client = mock_groq
+    with patch.dict(os.environ, {"LLAMA_MODEL": "llama-3.3-70b-versatile"}):
+        client = LlamaClient(api_key="gsk_test_key")
+        mock_groq = MagicMock()
+        mock_completion = MagicMock()
+        mock_completion.choices = [MagicMock(message=MagicMock(content="¡Qué hacés bo! Todo tranqui."))]
+        mock_groq.chat.completions.create.return_value = mock_completion
+        client._groq_client = mock_groq
 
-    reply = client.chat(
-        system_prompt="Eres Suna",
-        messages=[{"role": "user", "text": "Hola Suna"}],
-        temperature=0.75,
-    )
+        reply = client.chat(
+            system_prompt="Eres Suna",
+            messages=[{"role": "user", "text": "Hola Suna"}],
+            temperature=0.75,
+        )
 
-    assert "bo" in reply
-    mock_groq.chat.completions.create.assert_called_once()
-    call_args = mock_groq.chat.completions.create.call_args[1]
-    assert call_args["model"] == "llama-3.3-70b-versatile"
-    assert call_args["messages"][0]["role"] == "system"
-    assert call_args["messages"][1]["role"] == "user"
+        assert "bo" in reply
+        mock_groq.chat.completions.create.assert_called_once()
+        call_args = mock_groq.chat.completions.create.call_args[1]
+        assert call_args["model"] == "llama-3.3-70b-versatile"
+        assert call_args["messages"][0]["role"] == "system"
+        assert call_args["messages"][1]["role"] == "user"
 
 
 def test_digital_twin_fallback_to_llama_on_gemini_error(sample_user_profile):

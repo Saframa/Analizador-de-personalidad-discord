@@ -18,6 +18,8 @@ if os.name == "nt":
         torch_lib = os.path.join(os.path.dirname(torch.__file__), "lib")
         if os.path.exists(torch_lib):
             os.add_dll_directory(torch_lib)
+            if torch_lib not in os.environ.get("PATH", ""):
+                os.environ["PATH"] = torch_lib + os.pathsep + os.environ.get("PATH", "")
     except Exception:
         pass
 
@@ -52,7 +54,7 @@ class WhisperTranscriber:
         compute_type: str = "float16",
         initial_prompt: Optional[str] = None,
         cpu_threads: int = 4,
-        num_workers: int = 2,
+        num_workers: int = 1,
     ):
         """
         Inicializa el modelo de transcripción faster-whisper.

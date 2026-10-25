@@ -30,6 +30,7 @@ from core.profiler.dialect_guide import (
     RIOPLATENSE_SYSTEM_INSTRUCTIONS,
 )
 from core.profiler.metrics import ConversationalMetrics
+from core.profiler.preference_cleaner import clean_preference_entity, clean_preferences_dict
 
 logger = logging.getLogger(__name__)
 
@@ -236,9 +237,16 @@ REGLAS CRÍTICAS:
 8. Iniciativa: define si es 'iniciador', 'seguidor' o 'neutro', y describe cambios de actitud nocturnos si aplica.
 9. Modismos y muletillas (favorite_slang / discourse_fillers): Extrae ÚNICAMENTE palabras o modismos que {target_username} haya pronunciado textualmente en esta llamada. Si el usuario no usó modismos específicos, devuelve listas vacías ([]). NUNCA asumas ni agregues modismos que el usuario no haya dicho.
 10. GUSTOS Y DISGUSTOS EXPLÍCITOS (likes y dislikes): Presta ESPECIAL ATENCIÓN a cuando el usuario habla de cosas que le gustan o que le desagradan:
-    - Si dice "cómo me gusta Bleach", "me encanta X", "amo X", "qué bueno que está X", "re banco X", "soy fanático de X": extrae 'Bleach' / 'X' en la lista 'likes'.
-    - Si dice "no me gusta X", "odio X", "no me banco X", "qué embole X", "me da asco X", "no soporto X": extrae 'X' en la lista 'dislikes'.
-    - Extrae el nombre limpio y específico del anime, juego, comida, obra, tema o actividad (ej. 'Bleach', 'Rocket League', 'madrugar').
+    - Expresiones de GUSTO / ENTUSIASMO: "cómo me gusta X", "me encanta X", "amo X", "qué bueno está X", "re banco X", "banco a X", "me copa X", "soy fanático de X", "mi favorito es X", "es clave X", "juegazo X", "peliculón X".
+    - Expresiones de DESAGRADO / AVERSIÓN: "no me gusta X", "odio X", "no me banco X", "qué embole X", "me da asco X", "es un asco X", "no soporto X", "no quiero saber nada con X", "qué paja X".
+    - ENTIDADES VÁLIDAS A EXTRAER: Nombres limpios de videojuegos (ej. 'Bleach', 'Rocket League', 'League of Legends', 'Balatro', 'Lethal Company'), personajes/campeones (ej. 'Malzahar', 'Fizz', 'Capitán América', 'Loki'), comidas o hábitos (ej. 'Helado', 'Cocinar', 'Manteca', 'Omelette con avena', 'Afeitarse', 'Torta con crema'), aficiones o actividades concretas (ej. 'Leer manga', 'Color rojo', 'Mouse pesados').
+    - ⚠️ DESCARTE ESTRICTO DE RUIDO Y COMENTARIOS SITUACIONALES:
+      * Comentarios momentáneos sobre ejercicios de estudio (ej. "1 sobre raíz de 2 me gusta más", "este método es un asco", "esta nomenclatura").
+      * Sarcasmo o quejas laborales (ej. "amo las 8 horas de trabajo" NO es un like).
+      * Bugs o detalles de software/interfaz (ej. "el ícono cambia a negro", "la imagen", "efectos del discord").
+      * Frases incompletas o subordinadas rotas (ej. NUNCA pongas "porque con el control 3", "y me...", "que...").
+      * Familiares o personas particulares (ej. "hermano", "amigo").
+      * Adverbios o pronombres sueltos (ej. "todavía", "acá", "esto").
 11. ⚠️ PROHIBICIÓN ESTRICTA DE ALUCINAR TEMAS DE COMPUTACIÓN / PROGRAMACIÓN / INGENIERÍA:
     - NUNCA asumas que los participantes estudian o trabajan en computación, programación o ingeniería de software a menos que lo hayan dicho explícitamente con sus palabras (ej. "estoy programando en C++").
     - Si están jugando, estudiando para un examen (física, matemáticas, etc.), charlando de la vida, anime o series, registra SUS TEMAS REALES. NUNCA agregues "proyectos de software", "tecnología", "inteligencia artificial" ni "código" a hyperfocus_topics o tilts si no fueron mencionados textualmente.
@@ -260,7 +268,12 @@ REGLAS CRÍTICAS:
                         temperature=0.2,
                     ),
                 )
-                return response.parsed
+                parsed = response.parsed
+                if parsed:
+                    c_likes, c_dislikes = clean_preferences_dict(parsed.likes, parsed.dislikes)
+                    parsed.likes = c_likes
+                    parsed.dislikes = c_dislikes
+                return parsed
             except Exception as e:
                 err_str = str(e).lower()
                 is_quota = any(k in err_str for k in ["429", "resource_exhausted", "quota", "rate limit", "ratelimit"])
@@ -308,7 +321,40 @@ REGLAS CRÍTICAS:
         (Groq LLaMA 3.3 / OpenRouter / Ollama) garantizando salida estructurada compatible.
         """
         dialogue = self._prepare_transcript_context(transcript, target_user_id, threads=threads)
-        schema_json = json.dumps(GeminiSessionEvaluation.model_json_schema(), ensure_ascii=False)
+
+        # Para modelos LLaMA (ej. Groq TPM limit de 6000-8000 tokens), recortar inteligentemente
+        # asegurando que todas las intervenciones del usuario objetivo estén completas
+        max_dialogue_chars = 4500
+        if len(dialogue) > max_dialogue_chars:
+            user_utt_indices = {i for i, u in enumerate(transcript.utterances) if u.user_id == target_user_id}
+            keep_indices = set()
+            for idx in user_utt_indices:
+                keep_indices.add(idx)
+                if idx > 0:
+                    keep_indices.add(idx - 1)
+                if idx + 1 < len(transcript.utterances):
+                    keep_indices.add(idx + 1)
+
+            pruned_utterances = [transcript.utterances[i] for i in sorted(keep_indices)]
+            pruned_lines = []
+            for u in pruned_utterances:
+                ts = self._format_timestamp(u.start_time)
+                is_target = " [OBJETIVO DE ANALISIS]" if u.user_id == target_user_id else ""
+                pruned_lines.append(f"[{ts}] {u.username}{is_target}: \"{u.text}\"")
+            dialogue = "\n".join(pruned_lines)
+
+            if len(dialogue) > max_dialogue_chars:
+                dialogue = dialogue[:max_dialogue_chars] + "\n... [contexto recortado por longitud máxima] ..."
+
+        # Compactar schema eliminando descripciones y títulos redundantes para ahorrar tokens en Groq
+        full_schema = GeminiSessionEvaluation.model_json_schema()
+        if "properties" in full_schema:
+            for prop in full_schema["properties"].values():
+                prop.pop("description", None)
+                prop.pop("title", None)
+        full_schema.pop("description", None)
+        full_schema.pop("title", None)
+        schema_json = json.dumps(full_schema, ensure_ascii=False)
 
         system_prompt = f"""Eres un psicólogo y sociolingüista experto en análisis de personalidad y dinámicas grupales en Uruguay y el Río de la Plata.
 Tu objetivo es analizar la conducta, psicología profunda (Big Five), rol en el grupo y estilo comunicativo del usuario en base a sus audios y transcripciones reales de Discord.
@@ -338,7 +384,10 @@ REGLAS CRÍTICAS:
 4. Si el usuario habló poco, asigna score 0.5 y confianza < 0.5.
 5. Devuelve solo el JSON válido que cumpla con el esquema.
 6. Modismos y muletillas: Extrae ÚNICAMENTE modismos que {target_username} haya dicho textualmente en esta llamada. Si no usó modismos o muletillas, deja favorite_slang y discourse_fillers vacías ([]). NUNCA inventes modismos.
-7. GUSTOS Y DISGUSTOS EXPLÍCITOS (likes y dislikes): Extrae en 'likes' cosas que el usuario dijo explícitamente que le gustan o disfruta (ej. 'Bleach', 'Rocket League'), y en 'dislikes' cosas que dijo que no le gustan o le aburren.
+7. GUSTOS Y DISGUSTOS EXPLÍCITOS (likes y dislikes): Presta ESPECIAL ATENCIÓN a aficiones y opiniones:
+   - Likes: juegos ('Bleach', 'Rocket League', 'Balatro'), personajes ('Malzahar', 'Fizz'), comidas ('Helado', 'Cocinar', 'Manteca'), aficiones ('Leer manga', 'Color rojo').
+   - Dislikes: aversiones claras (comidas que odia, juegos o campeones odiados, 'Mouse pesados').
+   - ⚠️ DESCARTA ruido situacional: comentarios de matemáticas/física (ej. '1 sobre raíz de 2', 'la nomenclatura'), quejas de bugs o interfaz de Discord ('el ícono cambia a negro', 'la imagen'), sarcasmo ('las 8 horas de trabajo'), o frases cortadas ('porque...', 'y me...').
 8. ⚠️ NO ALUCINAR INFORMÁTICA/CÓDIGO: NUNCA asumas que el usuario programa o trabaja en tecnología a menos que lo haya dicho textualmente. Si no lo dijo, NO inventes 'proyectos de software' ni 'tecnología'.
 """
 
@@ -359,6 +408,13 @@ REGLAS CRÍTICAS:
         clean_json = clean_json.strip()
 
         data = json.loads(clean_json)
+
+        # Sanitizar likes y dislikes extraídos por LLaMA
+        raw_l = data.get("likes", []) or []
+        raw_d = data.get("dislikes", []) or []
+        c_likes, c_dislikes = clean_preferences_dict(raw_l, raw_d)
+        data["likes"] = c_likes
+        data["dislikes"] = c_dislikes
 
         # Garantizar que cada rasgo del Big Five tenga al menos una cita de evidencia
         user_utterances = [u.text for u in transcript.utterances if u.user_id == target_user_id]
@@ -476,17 +532,17 @@ REGLAS CRÍTICAS:
             for pat in like_patterns:
                 m = re.search(pat, q, re.IGNORECASE)
                 if m:
-                    item = m.group(1).strip()
-                    item = re.sub(r'^(el|la|los|las|un|una|unos|unas|este|esta|ese|esa|de|que)\s+', '', item, flags=re.IGNORECASE).strip()
-                    if len(item) >= 3 and item.lower() not in [l.lower() for l in detected_likes]:
-                        detected_likes.append(item.capitalize())
+                    cand = clean_preference_entity(m.group(1))
+                    if cand and cand.lower() not in [l.lower() for l in detected_likes]:
+                        detected_likes.append(cand)
             for pat in dislike_patterns:
                 m = re.search(pat, q, re.IGNORECASE)
                 if m:
-                    item = m.group(1).strip()
-                    item = re.sub(r'^(el|la|los|las|un|una|unos|unas|este|esta|ese|esa|de|que)\s+', '', item, flags=re.IGNORECASE).strip()
-                    if len(item) >= 3 and item.lower() not in [d.lower() for d in detected_dislikes]:
-                        detected_dislikes.append(item.capitalize())
+                    cand = clean_preference_entity(m.group(1))
+                    if cand and cand.lower() not in [d.lower() for d in detected_dislikes]:
+                        detected_dislikes.append(cand)
+
+        clean_likes, clean_dislikes = clean_preferences_dict(detected_likes, detected_dislikes)
 
         return GeminiSessionEvaluation(
             openness_score=round(openness, 2),
@@ -523,6 +579,6 @@ REGLAS CRÍTICAS:
             proposes_activities=proposes_activities,
             typical_proposals=typical_proposals,
             late_night_attitude="tono relajado y de confianza con chicanas amistosas",
-            likes=detected_likes,
-            dislikes=detected_dislikes,
+            likes=clean_likes,
+            dislikes=clean_dislikes,
         )

@@ -29,10 +29,22 @@ class ProfilerRepository:
             user_agg = conn.execute("""
                 SELECT 
                     COUNT(*) as participants_count,
-                    COALESCE(SUM(total_speaking_seconds), 0.0) as total_seconds,
-                    COALESCE(SUM(total_words_spoken), 0) as total_words,
-                    COALESCE(MAX(total_sessions_analyzed), 0) as max_analyzed
-                FROM users
+                    COALESCE(SUM(total_seconds), 0.0) as total_seconds,
+                    COALESCE(SUM(total_words), 0) as total_words,
+                    COALESCE(MAX(sess_cnt), 0) as max_analyzed
+                FROM (
+                    SELECT 
+                        u.user_id,
+                        COALESCE(sp_agg.total_sec, u.total_speaking_seconds, 0.0) as total_seconds,
+                        COALESCE(sp_agg.total_words, u.total_words_spoken, 0) as total_words,
+                        COALESCE(sp_agg.sess_cnt, u.total_sessions_analyzed, 0) as sess_cnt
+                    FROM users u
+                    LEFT JOIN (
+                        SELECT user_id, SUM(words_count) AS total_words, SUM(speaking_seconds) AS total_sec, COUNT(DISTINCT session_id) AS sess_cnt
+                        FROM session_participants
+                        GROUP BY user_id
+                    ) sp_agg ON u.user_id = sp_agg.user_id
+                )
             """).fetchone()
 
             total_speaking_seconds = float(user_agg["total_seconds"])
@@ -43,10 +55,18 @@ class ProfilerRepository:
             # Leaderboard ordenado por locución
             users_cur = conn.execute("""
                 SELECT 
-                    user_id, username, display_name,
-                    total_speaking_seconds, cadence, primary_role,
-                    has_avatar, avatar_url, has_voice_sample, total_words_spoken, total_unique_words
-                FROM users
+                    u.user_id, u.username, u.display_name,
+                    COALESCE(sp_agg.total_sec, u.total_speaking_seconds, 0.0) as total_speaking_seconds,
+                    COALESCE(sp_agg.sess_cnt, u.total_sessions_analyzed, 0) as total_sessions_analyzed,
+                    COALESCE(sp_agg.total_words, u.total_words_spoken, 0) as total_words_spoken,
+                    u.cadence, u.primary_role,
+                    u.has_avatar, u.avatar_url, u.has_voice_sample, u.total_unique_words
+                FROM users u
+                LEFT JOIN (
+                    SELECT user_id, SUM(words_count) AS total_words, SUM(speaking_seconds) AS total_sec, COUNT(DISTINCT session_id) AS sess_cnt
+                    FROM session_participants
+                    GROUP BY user_id
+                ) sp_agg ON u.user_id = sp_agg.user_id
                 ORDER BY total_speaking_seconds DESC
             """).fetchall()
 
@@ -81,16 +101,23 @@ class ProfilerRepository:
             conn.close()
 
     def list_users(self) -> List[Dict[str, Any]]:
-        """Lista todos los perfiles registrados."""
+        """Lista todos los perfiles registrados con métricas consolidadas exactas."""
         conn = self.get_connection()
         try:
             rows = conn.execute("""
                 SELECT 
-                    user_id, username, display_name, nicknames,
-                    primary_role, humor_type, total_speaking_seconds,
-                    total_sessions_analyzed, total_words_spoken,
-                    has_avatar, avatar_url, has_voice_sample, total_unique_words
-                FROM users
+                    u.user_id, u.username, u.display_name, u.nicknames,
+                    u.primary_role, u.humor_type,
+                    COALESCE(sp_agg.total_sec, u.total_speaking_seconds, 0.0) as total_speaking_seconds,
+                    COALESCE(sp_agg.sess_cnt, u.total_sessions_analyzed, 0) as total_sessions_analyzed,
+                    COALESCE(sp_agg.total_words, u.total_words_spoken, 0) as total_words_spoken,
+                    u.has_avatar, u.avatar_url, u.has_voice_sample, u.total_unique_words
+                FROM users u
+                LEFT JOIN (
+                    SELECT user_id, SUM(words_count) AS total_words, SUM(speaking_seconds) AS total_sec, COUNT(DISTINCT session_id) AS sess_cnt
+                    FROM session_participants
+                    GROUP BY user_id
+                ) sp_agg ON u.user_id = sp_agg.user_id
                 ORDER BY total_speaking_seconds DESC
             """).fetchall()
 
@@ -108,6 +135,7 @@ class ProfilerRepository:
                     "total_speaking_seconds": sec,
                     "speaking_formatted": f"{int(sec // 60)}m",
                     "words_count": int(r["total_words_spoken"]),
+                    "total_words_spoken": int(r["total_words_spoken"]),
                     "unique_words_count": int(r["total_unique_words"] or 0),
                     "total_sessions_analyzed": int(r["total_sessions_analyzed"]),
                     "has_avatar": bool(r["has_avatar"]),
@@ -174,7 +202,17 @@ class ProfilerRepository:
             """, (uid,)).fetchall()
 
             top_words = [[r["word"], int(r["frequency"])] for r in vocab_rows]
-            total_words = int(u["total_words_spoken"])
+            
+            # Métricas consolidadas agregadas directamente desde session_participants
+            sp_stat = conn.execute("""
+                SELECT SUM(words_count) AS total_words, SUM(speaking_seconds) AS total_sec, COUNT(DISTINCT session_id) AS sess_cnt
+                FROM session_participants
+                WHERE user_id = ?
+            """, (uid,)).fetchone()
+
+            total_words = int((sp_stat["total_words"] if sp_stat and sp_stat["total_words"] is not None else u["total_words_spoken"]) or 0)
+            total_sec = float((sp_stat["total_sec"] if sp_stat and sp_stat["total_sec"] is not None else u["total_speaking_seconds"]) or 0.0)
+            total_sessions = int((sp_stat["sess_cnt"] if sp_stat and sp_stat["sess_cnt"] is not None else u["total_sessions_analyzed"]) or 0)
 
             # Idiomas / modismos
             idioms = json.loads(u["preferred_idioms"] or "[]")
@@ -196,9 +234,11 @@ class ProfilerRepository:
                 "username": u["username"],
                 "display_name": u["display_name"] or u["username"],
                 "nicknames": nicks,
-                "total_speaking_seconds": float(u["total_speaking_seconds"]),
-                "total_sessions_analyzed": int(u["total_sessions_analyzed"]),
-                "speaking_formatted": f"{int(float(u['total_speaking_seconds']) // 60)}m",
+                "total_speaking_seconds": total_sec,
+                "total_sessions_analyzed": total_sessions,
+                "total_words_spoken": total_words,
+                "words_count": total_words,
+                "speaking_formatted": f"{int(total_sec // 60)}m",
                 "has_avatar": bool(u["has_avatar"]),
                 "avatar_url": u["avatar_url"],
                 "has_voice_sample": bool(u["has_voice_sample"]),
@@ -243,6 +283,8 @@ class ProfilerRepository:
         nicknames: Optional[List[str]] = None,
         role: Optional[str] = None,
         humor: Optional[str] = None,
+        likes: Optional[List[str]] = None,
+        dislikes: Optional[List[str]] = None,
     ) -> bool:
         """Actualiza metadatos de un usuario en SQLite."""
         conn = self.get_connection()
@@ -261,6 +303,21 @@ class ProfilerRepository:
             if humor is not None:
                 fields.append("humor_type = ?")
                 params.append(humor.strip())
+
+            if likes is not None or dislikes is not None:
+                u_row = conn.execute("SELECT likes, dislikes FROM users WHERE user_id = ?", (user_id,)).fetchone()
+                cur_l = json.loads(u_row["likes"] or "[]") if u_row and u_row["likes"] else []
+                cur_d = json.loads(u_row["dislikes"] or "[]") if u_row and u_row["dislikes"] else []
+                target_l = likes if likes is not None else cur_l
+                target_d = dislikes if dislikes is not None else cur_d
+                from core.profiler.preference_cleaner import clean_preferences_dict
+                cl, cd = clean_preferences_dict(target_l, target_d)
+                if likes is not None:
+                    fields.append("likes = ?")
+                    params.append(json.dumps(cl, ensure_ascii=False))
+                if dislikes is not None:
+                    fields.append("dislikes = ?")
+                    params.append(json.dumps(cd, ensure_ascii=False))
 
             if not fields:
                 return False

@@ -1,4 +1,4 @@
-import { EndBehaviorType, VoiceReceiver } from '@discordjs/voice';
+import { AudioReceiveStream, EndBehaviorType, VoiceReceiver } from '@discordjs/voice';
 import * as path from 'node:path';
 import { OggOpusFileWriter } from './oggOpusWriter.js';
 import { AudioFileInfo } from '../contracts/session.js';
@@ -9,6 +9,7 @@ export interface UserAudioTrack {
   relativeFileName: string;
   writer: OggOpusFileWriter;
   isSubscribed: boolean;
+  currentStream?: AudioReceiveStream;
 }
 
 /**
@@ -21,6 +22,7 @@ export class AudioReceiverManager {
   private sessionAudioDir: string;
   private tracks: Map<string, UserAudioTrack> = new Map();
   private isClosed = false;
+  private speakingListener: ((userId: string) => void) | null = null;
 
   constructor(receiver: VoiceReceiver, sessionAudioDir: string) {
     this.receiver = receiver;
@@ -32,10 +34,11 @@ export class AudioReceiverManager {
    * Escucha cuando un usuario comienza a transmitir audio en el canal.
    */
   private setupSpeakingListener(): void {
-    this.receiver.speaking.on('start', (userId: string) => {
+    this.speakingListener = (userId: string) => {
       if (this.isClosed) return;
       this.subscribeUser(userId);
-    });
+    };
+    this.receiver.speaking.on('start', this.speakingListener);
   }
 
   /**
@@ -76,20 +79,30 @@ export class AudioReceiverManager {
       },
     });
 
+    track.currentStream = opusStream;
+
     // Canalizar los paquetes Opus directo al empaquetador Ogg sin transcodificar
     opusStream.pipe(track.writer, { end: false });
 
     opusStream.on('end', () => {
       if (track) {
         track.isSubscribed = false;
+        track.currentStream = undefined;
       }
+      try {
+        opusStream.destroy();
+      } catch {}
     });
 
     opusStream.on('error', (err: Error) => {
       console.error(`[AudioReceiver] Error en stream Opus de usuario ${userId}:`, err);
       if (track) {
         track.isSubscribed = false;
+        track.currentStream = undefined;
       }
+      try {
+        opusStream.destroy();
+      } catch {}
     });
   }
 
@@ -98,8 +111,33 @@ export class AudioReceiverManager {
    */
   public async closeAll(): Promise<Map<string, AudioFileInfo>> {
     this.isClosed = true;
-    const audioFilesMetadata = new Map<string, AudioFileInfo>();
 
+    if (this.speakingListener) {
+      this.receiver.speaking.off('start', this.speakingListener);
+      this.speakingListener = null;
+    }
+
+    // Desconectar y destruir streams activos de inmediato
+    for (const track of this.tracks.values()) {
+      if (track.currentStream) {
+        try {
+          track.currentStream.unpipe(track.writer);
+          track.currentStream.destroy();
+        } catch {}
+        track.currentStream = undefined;
+      }
+      track.isSubscribed = false;
+    }
+
+    // Purgar la colección interna de subscriptions en el receiver para que la siguiente sesión no reciba streams cerrados
+    try {
+      const rec = this.receiver as any;
+      if (rec.subscriptions && typeof rec.subscriptions.clear === 'function') {
+        rec.subscriptions.clear();
+      }
+    } catch {}
+
+    const audioFilesMetadata = new Map<string, AudioFileInfo>();
     const closePromises: Promise<void>[] = [];
 
     for (const [userId, track] of this.tracks.entries()) {

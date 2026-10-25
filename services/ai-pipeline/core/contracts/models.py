@@ -199,6 +199,7 @@ class UserProfile(BaseModel):
     total_sessions_analyzed: int = Field(..., ge=1)
     total_speaking_seconds: float = Field(..., ge=0.0)
     total_unique_words: int = Field(default=0, ge=0, description="Cantidad total de palabras únicas pronunciadas")
+    total_words_spoken: int = Field(default=0, ge=0, description="Cantidad total de palabras pronunciadas")
     big_five: BigFiveTraits
     communication_style: CommunicationStyle
     group_role: GroupRole

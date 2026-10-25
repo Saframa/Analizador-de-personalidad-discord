@@ -138,12 +138,12 @@ class LlamaClient:
                 return target
 
             candidates = [
-                "openai/gpt-oss-120b",
-                "openai/gpt-oss-20b",
-                "allam-2-7b",
                 "llama-3.3-70b-versatile",
                 "llama-3.1-8b-instant",
+                "openai/gpt-oss-120b",
+                "openai/gpt-oss-20b",
                 "qwen/qwen3.8-27b",
+                "allam-2-7b",
             ]
             for cand in candidates:
                 if cand in available_models:
@@ -161,7 +161,7 @@ class LlamaClient:
         except Exception as e:
             logger.warning(f"No se pudo consultar lista de modelos Groq: {e}")
 
-        return target or "openai/gpt-oss-120b"
+        return target or DEFAULT_GROQ_MODEL
 
     def _call_groq(
         self,
@@ -169,32 +169,36 @@ class LlamaClient:
         temperature: float,
         max_tokens: int,
     ) -> str:
-        """Ejecuta inferencia con la API oficial de Groq."""
+        """Ejecuta inferencia con la API oficial de Groq con fallback automático entre modelos."""
         from groq import Groq
 
-        client = self._groq_client or Groq(api_key=self.groq_key, max_retries=0, timeout=12.0)
-        model_name = self._resolve_groq_model(client)
+        client = self._groq_client or Groq(api_key=self.groq_key, max_retries=1, timeout=12.0)
+        primary_model = self._resolve_groq_model(client)
+        models_to_try = [primary_model]
+        for fallback_m in ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]:
+            if fallback_m not in models_to_try:
+                models_to_try.append(fallback_m)
 
-        completion = client.chat.completions.create(
-            model=model_name,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max(max_tokens, 400),
-        )
-        content = (completion.choices[0].message.content or "").strip()
-        if not content and model_name != "qwen/qwen3.8-27b":
-            # Si el modelo anterior agotó tokens en reasoning, reintentar con Qwen
+        last_error = None
+        for m_name in models_to_try:
             try:
-                fallback_comp = client.chat.completions.create(
-                    model="qwen/qwen3.8-27b",
+                completion = client.chat.completions.create(
+                    model=m_name,
                     messages=messages,
                     temperature=temperature,
-                    max_tokens=250,
+                    max_tokens=max(max_tokens, 350),
                 )
-                content = (fallback_comp.choices[0].message.content or "").strip()
-            except Exception:
-                pass
-        return content
+                content = (completion.choices[0].message.content or "").strip()
+                if content:
+                    return content
+            except Exception as e:
+                last_error = e
+                logger.warning(f"Groq modelo '{m_name}' falló ({e}). Probando alternativa...")
+                continue
+
+        if last_error:
+            raise last_error
+        return ""
 
     def _call_openrouter(
         self,

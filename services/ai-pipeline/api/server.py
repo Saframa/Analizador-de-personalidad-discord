@@ -817,17 +817,21 @@ class UserUpdateRequest(BaseModel):
     notes: Optional[List[str]] = None
     role: Optional[str] = None
     humor: Optional[str] = None
+    likes: Optional[List[str]] = None
+    dislikes: Optional[List[str]] = None
 
 
 @app.post("/api/users/{user_id}")
 def update_user_profile(user_id: str, payload: UserUpdateRequest):
-    """Actualiza apodos, notas de contexto, rol o nombre visible en SQLite y disco."""
+    """Actualiza apodos, notas de contexto, rol, gustos o nombre visible en SQLite y disco."""
     ok = repo.update_user_metadata(
         user_id=user_id,
         display_name=payload.display_name,
         nicknames=payload.nicknames,
         role=payload.role,
         humor=payload.humor,
+        likes=payload.likes,
+        dislikes=payload.dislikes,
     )
     if not ok:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
@@ -850,6 +854,15 @@ def update_user_profile(user_id: str, payload: UserUpdateRequest):
                 if "communication_style" not in data:
                     data["communication_style"] = {}
                 data["communication_style"]["humor_type"] = payload.humor.strip()
+            if payload.likes is not None or payload.dislikes is not None:
+                if "preferences" not in data or not isinstance(data["preferences"], dict):
+                    data["preferences"] = {"likes": [], "dislikes": []}
+                from core.profiler.preference_cleaner import clean_preferences_dict
+                t_l = payload.likes if payload.likes is not None else data["preferences"].get("likes", [])
+                t_d = payload.dislikes if payload.dislikes is not None else data["preferences"].get("dislikes", [])
+                cl, cd = clean_preferences_dict(t_l, t_d)
+                data["preferences"]["likes"] = cl
+                data["preferences"]["dislikes"] = cd
             with open(profile_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
         except Exception:

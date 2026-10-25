@@ -108,6 +108,18 @@ try:
 except Exception:
     pass
 
+# Configurar torch/lib en PATH y DLL directory para CTranslate2 / faster-whisper en Windows
+try:
+    import torch
+    torch_lib = os.path.join(os.path.dirname(torch.__file__), "lib")
+    if os.path.exists(torch_lib):
+        if hasattr(os, "add_dll_directory"):
+            os.add_dll_directory(torch_lib)
+        if torch_lib not in os.environ.get("PATH", ""):
+            os.environ["PATH"] = torch_lib + os.pathsep + os.environ.get("PATH", "")
+except Exception:
+    pass
+
 # Configurar stdout/stderr en UTF-8 para Windows
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

@@ -11,6 +11,7 @@ from typing import Dict, Any, Optional
 
 from core.db.database import get_connection, init_database, DEFAULT_DB_PATH
 from core.session_reconciler import reconcile_orphan_sessions
+from core.profiler.preference_cleaner import clean_preferences_dict
 
 logger = logging.getLogger("db_sync")
 
@@ -89,22 +90,39 @@ def sync_all(storage_dir: str, db_path: Optional[str] = None) -> Dict[str, Any]:
                         with open(lexicon_path, "r", encoding="utf-8") as lf:
                             ldata = json.load(lf)
                         vocab_dict = ldata.get("vocabulary", {}) or {}
-                        total_words = int(ldata.get("total_words_spoken", sum(vocab_dict.values())))
+                        raw_words = pdata.get("total_words_spoken") or ldata.get("total_words_spoken")
+                        total_words = int(raw_words if raw_words is not None else sum(vocab_dict.values()))
                         total_unique_words = int(ldata.get("total_unique_words", len(vocab_dict)))
                     except Exception:
                         vocab_dict = dialect.get("vocabulary_frequencies", {}) or pdata.get("lexicon_frequency", {}) or {}
-                        total_words = sum(vocab_dict.values())
+                        raw_words = pdata.get("total_words_spoken")
+                        total_words = int(raw_words if raw_words is not None else sum(vocab_dict.values()))
                         total_unique_words = int(pdata.get("total_unique_words", 0)) or len(vocab_dict)
                 else:
                     vocab_dict = dialect.get("vocabulary_frequencies", {}) or pdata.get("lexicon_frequency", {}) or {}
-                    total_words = sum(vocab_dict.values())
+                    raw_words = pdata.get("total_words_spoken")
+                    total_words = int(raw_words if raw_words is not None else sum(vocab_dict.values()))
                     total_unique_words = int(pdata.get("total_unique_words", 0)) or len(vocab_dict)
 
                 last_updated = pdata.get("last_updated")
 
                 prefs = pdata.get("preferences", {}) or {}
-                likes_list = prefs.get("likes", []) or []
-                dislikes_list = prefs.get("dislikes", []) or []
+                raw_likes = prefs.get("likes", []) or []
+                raw_dislikes = prefs.get("dislikes", []) or []
+                likes_list, dislikes_list = clean_preferences_dict(raw_likes, raw_dislikes)
+
+                # Si se depuró algo, persistir la versión limpia de vuelta en profile.json
+                if likes_list != raw_likes or dislikes_list != raw_dislikes:
+                    pdata["preferences"] = {
+                        "likes": likes_list,
+                        "dislikes": dislikes_list,
+                    }
+                    try:
+                        with open(os.path.join(profiles_dir, uid, "profile.json"), "w", encoding="utf-8") as pf_w:
+                            json.dump(pdata, pf_w, indent=2, ensure_ascii=False)
+                    except Exception:
+                        pass
+
                 likes_json = json.dumps(likes_list, ensure_ascii=False)
                 dislikes_json = json.dumps(dislikes_list, ensure_ascii=False)
 
@@ -276,6 +294,67 @@ def sync_all(storage_dir: str, db_path: Optional[str] = None) -> Dict[str, Any]:
                         """, (s_id, p_uid, round(st["sec"], 2), st["words"]))
 
                 sessions_synced += 1
+
+        # 3. Conciliación definitiva de métricas de locución:
+        # Calcular los totales matemáticos exactos a partir de todas las sesiones registradas en session_participants
+        with conn:
+            conn.execute("""
+                UPDATE users
+                SET 
+                    total_words_spoken = COALESCE((
+                        SELECT SUM(words_count)
+                        FROM session_participants
+                        WHERE session_participants.user_id = users.user_id
+                    ), total_words_spoken, 0),
+                    total_speaking_seconds = COALESCE((
+                        SELECT SUM(speaking_seconds)
+                        FROM session_participants
+                        WHERE session_participants.user_id = users.user_id
+                    ), total_speaking_seconds, 0.0),
+                    total_sessions_analyzed = COALESCE((
+                        SELECT COUNT(DISTINCT session_id)
+                        FROM session_participants
+                        WHERE session_participants.user_id = users.user_id
+                    ), total_sessions_analyzed, 0)
+                WHERE EXISTS (
+                    SELECT 1 FROM session_participants WHERE session_participants.user_id = users.user_id
+                );
+            """)
+
+        # Actualizar en disco profile.json y lexicon.json para garantizar consistencia total
+        user_rows = conn.execute("SELECT user_id, total_words_spoken, total_speaking_seconds, total_sessions_analyzed FROM users").fetchall()
+        for u_row in user_rows:
+            uid_str = u_row["user_id"]
+            real_words = int(u_row["total_words_spoken"] or 0)
+            real_sec = float(u_row["total_speaking_seconds"] or 0.0)
+            real_sess = int(u_row["total_sessions_analyzed"] or 0)
+
+            u_prof_path = os.path.join(profiles_dir, uid_str, "profile.json")
+            u_lex_path = os.path.join(profiles_dir, uid_str, "lexicon.json")
+
+            if os.path.exists(u_prof_path):
+                try:
+                    with open(u_prof_path, "r", encoding="utf-8") as pf:
+                        pdata = json.load(pf)
+                    if pdata.get("total_words_spoken") != real_words or pdata.get("total_speaking_seconds") != real_sec:
+                        pdata["total_words_spoken"] = real_words
+                        pdata["total_speaking_seconds"] = real_sec
+                        pdata["total_sessions_analyzed"] = max(pdata.get("total_sessions_analyzed", 0), real_sess)
+                        with open(u_prof_path, "w", encoding="utf-8") as pf:
+                            json.dump(pdata, pf, indent=2, ensure_ascii=False)
+                except Exception as disk_err:
+                    logger.warning(f"Aviso actualizando profile.json en disco para {uid_str}: {disk_err}")
+
+            if os.path.exists(u_lex_path):
+                try:
+                    with open(u_lex_path, "r", encoding="utf-8") as lf:
+                        ldata = json.load(lf)
+                    if ldata.get("total_words_spoken") != real_words:
+                        ldata["total_words_spoken"] = real_words
+                        with open(u_lex_path, "w", encoding="utf-8") as lf:
+                            json.dump(ldata, lf, indent=2, ensure_ascii=False)
+                except Exception as disk_err:
+                    logger.warning(f"Aviso actualizando lexicon.json en disco para {uid_str}: {disk_err}")
 
     finally:
         conn.close()

@@ -1,6 +1,6 @@
 # Discord AI Profiler & Digital Twin 🧠🎙️
 
-[![CI Tests](https://img.shields.io/badge/tests-52%20passed-success)](https://github.com/Saframa/Analizador-de-personalidad-discord)
+[![CI Tests](https://img.shields.io/badge/tests-93%20passed-success)](https://github.com/Saframa/Analizador-de-personalidad-discord)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.13-blue)](https://www.python.org/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-green)](https://nodejs.org/)
 [![Hardware](https://img.shields.io/badge/hardware-NVIDIA%20RTX%204070%20(12GB)-76B900)](https://www.nvidia.com/)
@@ -59,8 +59,8 @@ flowchart TD
 
     subgraph ServiceTwin ["Componente 3: Digital Twin Engine (Python / CUDA)"]
         PromptCompiler["Jinja2 System Prompt Compiler\n(Inyección de personalidad, lore, few-shot)"]
-        ChatReplica["Interactive Chat Replica\n(Gemini API con calibración rioplatense)"]
-        TTSClone["Local Voice Cloning Engine\n(F5-TTS Diffusion Transformer en RTX 4070)"]
+        ChatReplica["Interactive Chat Replica\n(Gemini API + fallback LLaMA: Groq / OpenRouter / Ollama)"]
+        TTSClone["Local Voice Cloning Engine\n(VoiceStudio local o F5-TTS en RTX 4070)"]
 
         PromptCompiler --> ChatReplica
         ChatReplica --> TTSClone
@@ -80,6 +80,12 @@ flowchart TD
     CleanSamples -.->|"Carga audio de acondicionamiento"| TTSClone
 ```
 
+### Componente 4: Dashboard de Escritorio y API
+
+* **API REST local (`services/ai-pipeline/api/server.py`, FastAPI en `127.0.0.1:8000`):** expone estado de los daemons, control del grabador y del vigilante, canales de Discord, logs del pipeline, estadísticas globales, grafo social, usuarios y avatares, chat con el gemelo y TTS.
+* **App de escritorio (`services/desktop-gui`, Electron + React + Vite + Tailwind):** levanta el backend de Python automáticamente y ofrece las vistas *Estadísticas Globales*, *Amigos y Perfiles*, *Dinámica Social*, *Canales de Voz*, *Hardware y Vigilante* y *Estudio de Voz TTS*, además del chat con cada gemelo.
+* **Base de datos SQLite (`storage/profiler.db`, modo WAL):** centraliza usuarios, evolución del Big Five, vocabulario, gustos/disgustos, sesiones e historial de chat. Se sincroniza con los `profile.json` (`core/db/sync.py`), que siguen siendo la fuente de los contratos.
+
 ---
 
 ## ⚡ Capacidades Principales
@@ -98,7 +104,9 @@ flowchart TD
    * Conecta qué amigo le responde a quién y reconstruye árboles de respuesta jerárquicos utilizando grafos de discurso y similitud léxica sin consumir tokens de Gemini.
 4. **Gemelo Digital Interactivo con Clonación de Voz Local (TTS):**
    * Chat en tiempo real que adopta el rol, humor, jerga uruguaya y cadencia exacta del amigo.
-   * Síntesis de voz en $\sim 1.5$ segundos en la **NVIDIA RTX 4070 (12 GB)** utilizando modelos de difusión neuronal (**F5-TTS**) condicionados con la muestra limpia de 60 segundos del usuario.
+   * Síntesis de voz condicionada con la muestra limpia de 60 segundos del usuario. Motor configurable con `TTS_ENGINE`: **VoiceStudio** local (OmniVoice / CosyVoice en `localhost:3900`), **F5-TTS** en la RTX 4070, o `mock` sin GPU; en modo `auto` usa VoiceStudio si está activo.
+   * Si la cuota de Gemini se agota o falla, el chat y el perfilado conmutan a **LLaMA 3.3** vía Groq, OpenRouter (gratis) u Ollama local.
+   * **Gustos y aversiones (`preference_cleaner`):** las preferencias extraídas se normalizan y filtran para registrar solo entidades legítimas (juegos, comidas, aficiones), descartando fragmentos de frases y sarcasmo.
 5. **Resiliencia Industrial y Operación Desatendida:**
    * **Win32 Anti-Sleep API:** Evita la suspensión de Windows durante el procesamiento nocturno.
    * **Cola de Cuarentena (`.failed`):** Archivos corruptos se aíslan sin detener el bucle.
@@ -119,6 +127,7 @@ flowchart TD
 * **Cuentas y Claves:**
   * Token de Bot de Discord con permisos de Voz y los siguientes Gateway Intents: `Guilds`, `GuildVoiceStates`, `GuildMembers`.
   * Clave de API de Google GenAI (`GEMINI_API_KEY`).
+  * *(Opcional)* Clave gratuita de Groq (`GROQ_API_KEY`) u OpenRouter (`OPENROUTER_API_KEY`), u Ollama local (`OLLAMA_HOST`), como respaldo LLaMA.
 
 ---
 
@@ -161,9 +170,24 @@ cp .env.example .env
 Edita `services/ai-pipeline/.env`:
 ```env
 GEMINI_API_KEY=tu_gemini_api_key_aqui
-GEMINI_MODEL=gemini-flash-latest
-STORAGE_DIR=../../storage
+GEMINI_MODEL=gemini-2.5-flash
+
+# Respaldo LLaMA (opcional)
+GROQ_API_KEY=tu_groq_api_key_aqui
+LLAMA_MODEL=llama-3.3-70b-versatile
+
+# Motor de voz: auto | voicestudio | f5-tts | mock
+TTS_ENGINE=auto
+VOICESTUDIO_API_URL=http://127.0.0.1:3900
 ```
+
+### 4. Configurar el Dashboard de Escritorio (opcional)
+```bash
+cd ../desktop-gui
+npm install
+npm run dev
+```
+También podés usar `iniciar_gui.bat` desde la raíz del repo.
 
 ---
 
@@ -185,6 +209,8 @@ python main.py watch --interval 15
 ```
 *Detectará cada bloque nuevo de 15 minutos, lo transcribirá con Whisper en la RTX 4070, aislará la voz limpia, actualizará el perfil psicológico y multidimensional con Gemini, eliminará el audio pesado y mantendrá Windows despierto para procesar de noche.*
 
+> **Atajo en Windows:** `iniciar_sistema.bat` abre ambos servicios en ventanas separadas. Alternativamente, desde el dashboard (`iniciar_gui.bat`) podés prender y apagar el grabador y el vigilante con un clic.
+
 ---
 
 ## 🛠️ Referencia Completa de Comandos CLI
@@ -204,6 +230,9 @@ python main.py user show --user-id saframa
 
 # Actualizar apodos o agregar nuevas notas
 python main.py user update --user-id saframa --add-notes "juega LoL los fines de semana"
+
+# Ver las palabras más frecuentes del diccionario léxico
+python main.py user vocab
 ```
 
 ### Gemelo Digital y Chat Réplica (`main.py chat`)
@@ -234,16 +263,22 @@ python main.py profile --session 2026-09-25_00-00-18
 
 # Ver los hilos de conversación y quién le responde a quién (0 tokens)
 python main.py context --session 2026-09-25_00-00-18
+
+# Procesar y perfilar en lote todas las sesiones acumuladas
+python main.py process-all
+
+# Recalcular palabras totales y gustos/aversiones desde todo el historial
+python scripts/process_all_preferences_and_words.py
 ```
 
 ---
 
 ## 🧪 Ejecución de Pruebas Automatizadas
 
-El proyecto cuenta con **52 pruebas automatizadas** que garantizan la integridad de los contratos de datos, el procesamiento de audio, la lógica de grafos y la compilación del gemelo digital.
+El proyecto cuenta con **93 pruebas automatizadas** que garantizan la integridad de los contratos de datos, el procesamiento de audio, la lógica de grafos, la base de datos, la API, el fallback LLaMA y la compilación del gemelo digital.
 
 ```bash
-# Ejecutar suite de Python (49 pruebas)
+# Ejecutar suite de Python (90 pruebas)
 cd services/ai-pipeline
 python -m pytest tests/ -v
 

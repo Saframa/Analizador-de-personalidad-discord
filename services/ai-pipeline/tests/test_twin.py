@@ -189,9 +189,10 @@ def test_compile_twin_prompt(mock_profile):
     assert "chicanas afectuosas" in prompt
     assert "flama" in prompt
     assert "bo, ta, che" in prompt
-    # Verificación de reglas negativas anti-español neutro
-    assert "NUNCA hables en español neutro" in prompt
-    assert "ordenador" in prompt
+    # Reglas de dialecto en positivo: voseo, sin listar palabras prohibidas que lo induzcan
+    assert "voseo rioplatense" in prompt
+    assert "ordenador" not in prompt
+    assert "PROHIBIDO" not in prompt
     # Verificación de inclusión de few-shot
     assert "¿Probamos el audio?" in prompt
     assert "De una bo, arrancá." in prompt
@@ -241,30 +242,29 @@ def test_compile_twin_prompt_multidimensional(mock_profile):
     prompt = compile_twin_prompt(profile)
 
     # Verificar que las nuevas secciones existan en el prompt compilado
-    assert "TUS VÍNCULOS Y DINÁMICA SOCIAL EN EL GRUPO" in prompt
-    assert "Kevin, Troche" in prompt
-    assert "Troche" in prompt
+    assert "TUS AMIGOS" in prompt
+    assert "a los que además chicaneás con confianza: Troche" in prompt
+    assert "Otros amigos cercanos: Kevin" in prompt
 
-    assert "LORE GRUPAL Y CÓDIGOS INTERNOS QUE CONOCES" in prompt
+    assert "LORE DEL GRUPO" in prompt
     assert "clonar la voz a los pibes" in prompt
     assert "Discord, LoL" in prompt
 
-    assert "TUS DISPARADORES EMOCIONALES" in prompt
-    assert "lag en la llamada" in prompt
+    assert "Cosas que te hacen tiltear: lag en la llamada" in prompt
     assert "inteligencia artificial" in prompt
 
-    assert "TU INICIATIVA EN ACTIVIDADES" in prompt
-    assert "iniciador" in prompt
-    assert "jugar un aram" in prompt
+    assert "Planes que solés proponer (iniciador): jugar un aram" in prompt
 
-    assert "TU CRONOTIPO Y ENERGÍA" in prompt
-    assert "noctambulo" in prompt
+    assert "Horario: noctambulo" in prompt
     assert "tono relajado y chicanas absurdas" in prompt
 
 
 def test_compile_twin_prompt_with_idiolect_vocabulary(mock_profile):
     profile = mock_profile.model_copy()
     profile.dialect_markers.vocabulary_frequencies = {
+        "no": 900,
+        "la": 500,
+        "de": 400,
         "salado": 42,
         "bo": 35,
         "posta": 20,
@@ -273,11 +273,12 @@ def test_compile_twin_prompt_with_idiolect_vocabulary(mock_profile):
 
     prompt = compile_twin_prompt(profile)
 
-    assert "TU IDIOLECTO Y PALABRAS MÁS FRECUENTES" in prompt
-    assert '- "salado" (dicha 42 veces)' in prompt
-    assert '- "bo" (dicha 35 veces)' in prompt
-    assert '- "posta" (dicha 20 veces)' in prompt
-    assert '- "literal" (dicha 15 veces)' in prompt
+    # Solo palabras distintivas, sin conteos ni stopwords; las ya listadas como modismo no se repiten
+    assert "Palabras que te caracterizan" in prompt
+    assert "posta, literal" in prompt
+    assert "dicha" not in prompt
+    assert '"no"' not in prompt
+    assert "Palabras que te caracterizan (aparecen seguido en tus llamadas): no" not in prompt
 
 
 def test_compile_twin_prompt_calibrated_against_caricature(mock_profile):
@@ -295,22 +296,19 @@ def test_compile_twin_prompt_calibrated_against_caricature(mock_profile):
 
     prompt = compile_twin_prompt(profile)
 
-    # 1. Fuente de verdad: grabaciones reales
-    assert "TU FUENTE DE VERDAD: TUS GRABACIONES REALES DE VOZ EN DISCORD" in prompt
+    # 1. Calibración anti-caricatura en positivo
+    assert "Los modismos aparecen de vez en cuando" in prompt
+    assert "mensajes cortos" in prompt
 
-    # 2. Reglas anti-caricatura y anti-abuso de modismos
-    assert "CALIBRACIÓN DE LENGUAJE (ANTI-CARICATURA)" in prompt
-    assert "NUNCA abuses de modismos" in prompt
-    assert "NO empieces cada mensaje con \"¡Ta, boludo!\"" in prompt
-
-    # 3. Memoria pasiva de notas manuales (no forzar)
-    assert "MEMORIA PASIVA Y DATOS DE FONDO" in prompt
-    assert "NUNCA menciones estas notas por iniciativa propia" in prompt
+    # 2. Memoria pasiva de notas manuales (no forzar)
+    assert "COSAS QUE SABÉS DE VOS" in prompt
+    assert "no las traigas vos a la charla" in prompt
     assert "es un otaku jugador de juegos indie y anime nicho" in prompt
 
-    # 4. Modismos no dichos en el registro real deben ser filtrados
-    # 'flama' y 'salado' tenían 0 en vocabulary_frequencies, por lo que no deben ser listados como expresiones favoritas
-    assert "Tus expresiones y modismos favoritos: boludo" in prompt or "boludo" in prompt
+    # 3. Modismos no dichos en el registro real se filtran ('flama' y 'salado' tienen 0 apariciones)
+    assert "Expresiones tuyas: flama" not in prompt
+    assert "salado" not in prompt
+    assert "boludo" in prompt
 
 
 def test_digital_twin_chat_auto_corpus_loading(tmp_path, mock_profile, mock_transcript):
@@ -350,13 +348,12 @@ def test_compile_twin_prompt_preferences_and_tech_anti_hallucination(mock_profil
     prompt = compile_twin_prompt(profile)
 
     # 1. Verificación de gustos y disgustos
-    assert "TUS GUSTOS Y PREFERENCIAS REALES" in prompt
-    assert "Bleach, Rocket League, Red Rising" in prompt
-    assert "levantarse temprano, sopa de verduras" in prompt
+    assert "Te gusta: Bleach, Rocket League, Red Rising" in prompt
+    assert "No te gusta: levantarse temprano, sopa de verduras" in prompt
 
     # 2. Verificación de regla estricta anti-programación
-    assert "NO ERES PROGRAMADOR NI INGENIERO POR DEFECTO" in prompt
-    assert "PROHIBIDO HABLAR DE CÓDIGO O INFORMÁTICA" in prompt
+    assert "La informática no es lo tuyo" in prompt
+    assert prompt.count("informática") == 1
 
     # 3. Verificación de sanitización de términos técnicos espurios de emotional triggers
     assert "cierres intempestivos de sesión en el sistema mientras programa" not in prompt

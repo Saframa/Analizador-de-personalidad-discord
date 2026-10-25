@@ -72,12 +72,6 @@ from core.stt.transcriber import WhisperTranscriber, release_gpu_memory
 from core.tts.cloner import get_voice_cloner, release_tts_gpu_memory
 from core.tts.player import play_audio_file
 from core.twin.chat_session import DigitalTwinChat
-from core.twin.compiler import (
-    compile_twin_prompt,
-    extract_few_shot_dialogues,
-    extract_corpus_dialogues,
-    extract_corpus_verbatim_quotes,
-)
 from core.vad.overlap_detector import (
     extract_non_overlapping_intervals,
     find_overlapping_speakers,
@@ -565,12 +559,13 @@ def profile_session(
 def interactive_chat(
     base_storage_dir: str,
     target_user_id: Optional[str] = None,
-    model_name: str = "gemini-flash-latest",
+    model_name: Optional[str] = None,
     backend: str = "auto",
     mock: bool = False,
     single_turn_prompt: Optional[str] = None,
     enable_voice: bool = False,
     play_audio: bool = False,
+    interlocutor_id: Optional[str] = None,
 ) -> None:
     """
     Inicia una sesión interactiva de conversación en consola con el Gemelo Digital de un amigo.
@@ -628,18 +623,20 @@ def interactive_chat(
         except Exception:
             selected_profile = profiles[0]
 
-    # Extraer corpus completo de diálogos auténticos y frases textuales de las llamadas
-    few_shots = extract_corpus_dialogues(base_storage_dir, selected_profile.user_id, max_dialogues=15)
-    verbatim_quotes = extract_corpus_verbatim_quotes(base_storage_dir, selected_profile.user_id, max_quotes=10)
+    interlocutor: Optional[UserProfile] = None
+    if interlocutor_id:
+        interlocutor = UserManager(base_storage_dir).get_user(interlocutor_id)
+        if not interlocutor:
+            print(f"⚠️ No se encontró el perfil de '{interlocutor_id}'; el gemelo te tratará como un amigo genérico.")
 
+    # El gemelo carga solo el corpus de sus llamadas: ejemplos representativos + recuperación por turno
     chat = DigitalTwinChat(
         profile=selected_profile,
-        few_shot_dialogues=few_shots,
-        verbatim_quotes=verbatim_quotes,
         base_storage_dir=base_storage_dir,
         model_name=model_name,
         backend=backend,
         mock=mock,
+        interlocutor=interlocutor,
     )
 
     cloner = None
@@ -1294,8 +1291,15 @@ def main():
     chat_parser.add_argument(
         "--model",
         type=str,
-        default="gemini-flash-latest",
-        help="Modelo de Gemini o LLaMA para el chat (ej. gemini-flash-latest o llama-3.3-70b-versatile)",
+        default=None,
+        help="Modelo de Gemini o LLaMA para el chat (por defecto GEMINI_MODEL del .env; ej. gemini-2.5-flash o llama-3.3-70b-versatile)",
+    )
+    chat_parser.add_argument(
+        "--as",
+        dest="interlocutor",
+        type=str,
+        default=None,
+        help="Quién le habla al gemelo (ID o username registrado), para que adapte el trato y la confianza",
     )
     chat_parser.add_argument(
         "--backend",
@@ -1546,6 +1550,7 @@ def main():
             single_turn_prompt=args.prompt,
             enable_voice=args.voice,
             play_audio=args.play,
+            interlocutor_id=args.interlocutor,
         )
 
     elif args.command == "tts":

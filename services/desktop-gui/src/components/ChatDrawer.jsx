@@ -6,7 +6,17 @@ import {
   Volume2, 
   RotateCw
 } from 'lucide-react';
-import { sendChatMessage, clearChatHistory, synthesizeSpeech, fetchUserDetail } from '../api';
+import { sendChatMessage, clearChatHistory, synthesizeSpeech, fetchUserDetail, fetchUsers } from '../api';
+
+const INTERLOCUTOR_KEY = 'twin_chat_interlocutor';
+
+function readStoredInterlocutor() {
+  try {
+    return localStorage.getItem(INTERLOCUTOR_KEY) || '';
+  } catch (_) {
+    return '';
+  }
+}
 
 export default function ChatDrawer({ userId, onClose }) {
   const [messages, setMessages] = useState([]);
@@ -14,9 +24,30 @@ export default function ChatDrawer({ userId, onClose }) {
   const [loading, setLoading] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [backend, setBackend] = useState('auto');
+  const [users, setUsers] = useState([]);
+  const [interlocutorId, setInterlocutorId] = useState(readStoredInterlocutor);
   const [playingAudioIdx, setPlayingAudioIdx] = useState(null);
   const messagesEndRef = useRef(null);
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    fetchUsers().then(setUsers).catch(console.error);
+  }, []);
+
+  const handleInterlocutorChange = (value) => {
+    setInterlocutorId(value);
+    try {
+      localStorage.setItem(INTERLOCUTOR_KEY, value);
+    } catch (_) {}
+    // Cambiar de interlocutor arranca una conversación nueva con el gemelo
+    clearChatHistory(userId).catch(console.error);
+    setMessages([
+      {
+        role: 'system_greeting',
+        content: `Conectado al gemelo digital de ${userId}. Escribe un mensaje para conversar.`,
+      }
+    ]);
+  };
 
   useEffect(() => {
     if (userId) {
@@ -49,7 +80,7 @@ export default function ChatDrawer({ userId, onClose }) {
     setLoading(true);
 
     try {
-      const res = await sendChatMessage(userId, text, backend);
+      const res = await sendChatMessage(userId, text, backend, interlocutorId === userId ? null : interlocutorId);
       const replyText = res.reply || res.response || '';
       const assistantMsg = {
         role: 'assistant',
@@ -142,6 +173,23 @@ export default function ChatDrawer({ userId, onClose }) {
           </div>
 
           <div className="flex items-center space-x-2">
+            {/* Quién le habla al gemelo */}
+            <select
+              value={interlocutorId}
+              onChange={(e) => handleInterlocutorChange(e.target.value)}
+              className="text-xs bg-dark-800 text-slate-300 border border-dark-700 rounded-xs px-2 py-1 focus:outline-none max-w-[9rem]"
+              title="Quién le escribe al gemelo (adapta el trato y la confianza)"
+            >
+              <option value="">Hablás como: amigo</option>
+              {users
+                .filter((u) => u.user_id !== userId && u.user_id !== userProfile?.user_id)
+                .map((u) => (
+                  <option key={u.user_id} value={u.user_id}>
+                    Hablás como: {u.display_name || u.username}
+                  </option>
+                ))}
+            </select>
+
             {/* Selector de backend */}
             <select
               value={backend}

@@ -66,7 +66,7 @@ export async function uploadAvatar(userId, file) {
   return res.json();
 }
 
-export async function sendChatMessage(userId, message, backend = 'auto') {
+export async function sendChatMessage(userId, message, backend = 'auto', interlocutorId = null) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000); // 20 segundos máximo
 
@@ -74,7 +74,7 @@ export async function sendChatMessage(userId, message, backend = 'auto') {
     const res = await fetch(`${BASE_URL}/api/chat/${encodeURIComponent(userId)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, backend }),
+      body: JSON.stringify({ message, backend, interlocutor_id: interlocutorId || null }),
       signal: controller.signal,
     });
     if (!res.ok) {

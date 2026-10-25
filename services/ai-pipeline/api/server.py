@@ -905,6 +905,12 @@ def get_user_avatar(user_id: str):
 class ChatMessageRequest(BaseModel):
     message: str
     backend: Optional[str] = "auto"  # "auto", "gemini", o "llama"
+    interlocutor_id: Optional[str] = None  # Quién le escribe al gemelo (ID o username)
+
+
+def _load_profile(path: str) -> UserProfile:
+    with open(path, "r", encoding="utf-8") as f:
+        return UserProfile.model_validate_json(f.read())
 
 
 @app.post("/api/chat/{user_id}")
@@ -918,18 +924,34 @@ def send_chat_message(user_id: str, payload: ChatMessageRequest):
         raise HTTPException(status_code=404, detail="Perfil de usuario no encontrado")
 
     try:
-        with open(profile_path, "r", encoding="utf-8") as f:
-            profile = UserProfile.model_validate_json(f.read())
+        profile = _load_profile(profile_path)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error validando perfil: {e}")
 
-    session_key = f"{user_id}_{payload.backend}"
-    if session_key not in _chat_sessions:
-        _chat_sessions[session_key] = DigitalTwinChat(
+    interlocutor = None
+    if payload.interlocutor_id:
+        interlocutor_path = find_profile_path(payload.interlocutor_id)
+        if interlocutor_path and os.path.exists(interlocutor_path):
+            try:
+                interlocutor = _load_profile(interlocutor_path)
+            except Exception:
+                interlocutor = None
+
+    session_key = f"{user_id}_{payload.backend}_{payload.interlocutor_id or ''}"
+    profile_mtime = os.path.getmtime(profile_path)
+    existing = _chat_sessions.get(session_key)
+    # Si el perfil se actualizó desde que arrancó la charla, recompilar el gemelo conservando el historial
+    if existing is None or getattr(existing, "profile_mtime", None) != profile_mtime:
+        chat = DigitalTwinChat(
             profile=profile,
             base_storage_dir=STORAGE_DIR,
             backend=payload.backend,
+            interlocutor=interlocutor,
         )
+        chat.profile_mtime = profile_mtime
+        if existing is not None:
+            chat.history = existing.history
+        _chat_sessions[session_key] = chat
 
     chat = _chat_sessions[session_key]
     reply = chat.send_message(payload.message)

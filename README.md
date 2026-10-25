@@ -1,6 +1,6 @@
 # Discord AI Profiler & Digital Twin 🧠🎙️
 
-[![CI Tests](https://img.shields.io/badge/tests-93%20passed-success)](https://github.com/Saframa/Analizador-de-personalidad-discord)
+[![CI Tests](https://img.shields.io/badge/tests-124%20passed-success)](https://github.com/Saframa/Analizador-de-personalidad-discord)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.13-blue)](https://www.python.org/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-green)](https://nodejs.org/)
 [![Hardware](https://img.shields.io/badge/hardware-NVIDIA%20RTX%204070%20(12GB)-76B900)](https://www.nvidia.com/)
@@ -240,6 +240,9 @@ python main.py user vocab
 # Chat conversacional de texto con el gemelo de un amigo
 python main.py chat --user-id saframa
 
+# Hablarle al gemelo como otro amigo registrado (adapta trato, apodos y confianza)
+python main.py chat --user-id saframa --as garmadius
+
 # Chat interactivo con respuestas habladas por voz clonada (F5-TTS)
 python main.py chat --user-id saframa --voice --play
 
@@ -275,10 +278,10 @@ python scripts/process_all_preferences_and_words.py
 
 ## 🧪 Ejecución de Pruebas Automatizadas
 
-El proyecto cuenta con **93 pruebas automatizadas** que garantizan la integridad de los contratos de datos, el procesamiento de audio, la lógica de grafos, la base de datos, la API, el fallback LLaMA y la compilación del gemelo digital.
+El proyecto cuenta con **124 pruebas automatizadas** que garantizan la integridad de los contratos de datos, el procesamiento de audio, la lógica de grafos, la base de datos, la API, el fallback LLaMA y la compilación del gemelo digital.
 
 ```bash
-# Ejecutar suite de Python (90 pruebas)
+# Ejecutar suite de Python (121 pruebas)
 cd services/ai-pipeline
 python -m pytest tests/ -v
 

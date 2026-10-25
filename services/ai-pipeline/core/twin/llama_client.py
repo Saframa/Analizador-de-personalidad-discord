@@ -53,6 +53,9 @@ class LlamaClient:
         self.ollama_host = (os.getenv("OLLAMA_HOST") or "http://localhost:11434").rstrip("/")
 
         self.custom_model = model
+        # Proveedor y modelo que respondieron la última vez (para mostrar en la GUI/CLI)
+        self.last_provider: Optional[str] = None
+        self.last_model: Optional[str] = None
         self.provider = provider  # "groq", "openrouter", "ollama", o auto
 
         self._groq_client = None
@@ -190,6 +193,7 @@ class LlamaClient:
                 )
                 content = (completion.choices[0].message.content or "").strip()
                 if content:
+                    self.last_provider, self.last_model = "Groq", m_name
                     return content
             except Exception as e:
                 last_error = e
@@ -228,6 +232,7 @@ class LlamaClient:
         )
         res.raise_for_status()
         data = res.json()
+        self.last_provider, self.last_model = "OpenRouter", model_name
         return data["choices"][0]["message"]["content"].strip()
 
     def _call_ollama(
@@ -254,4 +259,5 @@ class LlamaClient:
         )
         res.raise_for_status()
         data = res.json()
+        self.last_provider, self.last_model = "Ollama", model_name
         return data.get("message", {}).get("content", "").strip()

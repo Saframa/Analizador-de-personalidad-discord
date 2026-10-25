@@ -110,9 +110,9 @@ def test_digital_twin_fallback_to_llama_on_gemini_error(sample_user_profile):
     )
 
     # Simular fallo 429 en Gemini
-    mock_gemini_chat = MagicMock()
-    mock_gemini_chat.send_message.side_effect = Exception("429 RESOURCE_EXHAUSTED. Quota exceeded.")
-    chat._chat = mock_gemini_chat
+    mock_gemini_client = MagicMock()
+    mock_gemini_client.models.generate_content.side_effect = Exception("429 RESOURCE_EXHAUSTED. Quota exceeded.")
+    chat._client = mock_gemini_client
 
     reply = chat.send_message("¿Qué hacés Suna?")
 
@@ -135,7 +135,7 @@ def test_digital_twin_forced_llama_backend(sample_user_profile):
     )
 
     assert chat.backend == "llama"
-    assert chat._chat is None  # No inicializó chat de Gemini
+    assert chat._client is None  # No inicializó el cliente de Gemini
 
     reply = chat.send_message("Test directo")
     assert reply == "Respuesta directa de LLaMA 3.3"

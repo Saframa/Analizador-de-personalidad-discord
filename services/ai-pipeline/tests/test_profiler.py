@@ -45,7 +45,7 @@ def sample_transcript():
             Utterance(
                 id=2,
                 user_id="user_arbustin",
-                username="tinixx8917",
+                username="usuario_3",
                 start_time=3.5,
                 end_time=5.5,
                 duration=2.0,

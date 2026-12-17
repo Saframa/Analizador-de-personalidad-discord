@@ -1,6 +1,6 @@
 # Discord AI Profiler & Digital Twin 🧠🎙️
 
-[![CI Tests](https://img.shields.io/badge/tests-124%20passed-success)](https://github.com/Saframa/Analizador-de-personalidad-discord)
+[![CI](https://github.com/Saframa/Analizador-de-personalidad-discord/actions/workflows/ci.yml/badge.svg)](https://github.com/Saframa/Analizador-de-personalidad-discord/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.13-blue)](https://www.python.org/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-green)](https://nodejs.org/)
 [![Hardware](https://img.shields.io/badge/hardware-NVIDIA%20RTX%204070%20(12GB)-76B900)](https://www.nvidia.com/)
@@ -222,14 +222,14 @@ El script `main.py` en `services/ai-pipeline/` ofrece herramientas completas de 
 # Listar amigos registrados y estado de sus muestras de voz
 python main.py user list
 
-# Registrar un nuevo amigo con apodos y notas personales
-python main.py user create --user-id 438796478035787780 --username saframa --display-name Marce --nicknames "marce,safra" --notes "creador del proyecto, pide ideas web"
+# Registrar un nuevo usuario con apodos y notas personales
+python main.py user create --user-id 123456789012345678 --username usuario_ejemplo --display-name Alex --nicknames "alex,al" --notes "creador del proyecto, pide ideas web"
 
 # Ver la ficha técnica y psicológica multidimensional completa
-python main.py user show --user-id saframa
+python main.py user show --user-id usuario_ejemplo
 
 # Actualizar apodos o agregar nuevas notas
-python main.py user update --user-id saframa --add-notes "juega LoL los fines de semana"
+python main.py user update --user-id usuario_ejemplo --add-notes "juega los fines de semana"
 
 # Ver las palabras más frecuentes del diccionario léxico
 python main.py user vocab
@@ -237,23 +237,23 @@ python main.py user vocab
 
 ### Gemelo Digital y Chat Réplica (`main.py chat`)
 ```bash
-# Chat conversacional de texto con el gemelo de un amigo
-python main.py chat --user-id saframa
+# Chat conversacional de texto con el gemelo de un participante
+python main.py chat --user-id usuario_ejemplo
 
-# Hablarle al gemelo como otro amigo registrado (adapta trato, apodos y confianza)
-python main.py chat --user-id saframa --as garmadius
+# Hablarle al gemelo como otro participante registrado (adapta trato, apodos y confianza)
+python main.py chat --user-id usuario_ejemplo --as otro_usuario
 
 # Chat interactivo con respuestas habladas por voz clonada (F5-TTS)
-python main.py chat --user-id saframa --voice --play
+python main.py chat --user-id usuario_ejemplo --voice --play
 
 # Pregunta directa no interactiva
-python main.py chat --user-id saframa --prompt "¿Qué hacés bo? ¿Sale jugar a algo?"
+python main.py chat --user-id usuario_ejemplo --prompt "¿Qué hacés bo? ¿Sale jugar a algo?"
 ```
 
 ### Síntesis de Voz Standalone (`main.py tts`)
 ```bash
-# Sintetizar cualquier texto arbitrario con la voz clonada de un amigo
-python main.py tts --user-id saframa --text "Bo, mirá que el sistema quedó flama de verdad." --play
+# Sintetizar cualquier texto arbitrario con la voz clonada de un participante
+python main.py tts --user-id usuario_ejemplo --text "Bo, mirá que el sistema quedó flama de verdad." --play
 ```
 
 ### Procesamiento y Perfilado Manual
@@ -289,6 +289,19 @@ python -m pytest tests/ -v
 cd ../voice-recorder
 npm test
 ```
+
+---
+
+## 🔒 Consentimiento, Privacidad y Uso Responsable
+
+Dado que este proyecto procesa audio de llamadas de voz, genera perfiles conductuales y realiza síntesis/clonación de voz, su operación está sujeta a las siguientes pautas técnicas y de uso:
+
+* **Consentimiento explícito e informado:** El bot está diseñado exclusivamente para servidores privados entre participantes que conocen su funcionamiento y otorgan su consentimiento previo. El bot aparece como miembro conectado dentro del canal de voz en todo momento mientras graba (no opera de forma oculta).
+* **Minimización y purga automática de audios:** Tras transcribir y extraer métricas de una sesión, el componente `Audio Purger` elimina los archivos `.ogg` crudos de la llamada (dejando únicamente un marcador `.purged`) y conserva solo los datos estructurados y una muestra limpia de 60 segundos para el motor TTS local.
+* **Almacenamiento 100% local y fuera de Git:** Todos los audios, transcripciones, perfiles (`profile.json`), muestras de voz y la base SQLite (`storage/profiler.db`) se almacenan localmente en `storage/`, directorio excluido del control de versiones mediante `.gitignore`.
+* **Control y baja de datos:** Cualquier participante puede solicitar no ser registrado o pedir la eliminación completa de sus muestras de voz (`storage/clean_samples/<USER_ID>/`), su perfil (`storage/profiles/<USER_ID>/`) y sus registros en `storage/profiler.db`.
+* **Uso de APIs externas y credenciales:** Los tokens de acceso (`DISCORD_TOKEN`, `GEMINI_API_KEY`, `GROQ_API_KEY`) se gestionan exclusivamente mediante archivos `.env` locales ignorados por Git. La transcripción (`faster-whisper`) y la síntesis de voz (`VoiceStudio` / `F5-TTS`) corren localmente en GPU sin enviar audios a servicios externos de clonación en la nube.
+* **Uso experimental de TTS:** La clonación de voz tiene fines exclusivamente experimentales y recreativos entre participantes que consienten; no debe utilizarse para suplantación de identidad ni fuera del ámbito privado acordado.
 
 ---
 

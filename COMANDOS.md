@@ -24,42 +24,42 @@ Permite hablar con el clon conversacional de cualquier amigo. El gemelo adopta s
 
 ### A. Chat interactivo por texto (Consola)
 ```powershell
-# Chatear con Suna (usa Groq LLaMA si Gemini agota la cuota):
-python main.py chat --user-id suna
+# Chatear con un usuario de ejemplo (usa Groq LLaMA si Gemini agota la cuota):
+python main.py chat --user-id usuario_a
 
-# Chatear con Mateo / Jinx:
-python main.py chat --user-id mateo
+# Chatear con otro usuario registrado:
+python main.py chat --user-id usuario_b
 
-# Chatear con Marce:
-python main.py chat --user-id saframa
+# Chatear con un tercer perfil:
+python main.py chat --user-id usuario_c
 ```
 
 ### B. Forzar motor de Inteligencia Artificial (`--backend`)
 ```powershell
 # Modo automático (Recomendado: Gemini primero, fallback transparente a LLaMA):
-python main.py chat --user-id suna --backend auto
+python main.py chat --user-id usuario_a --backend auto
 
 # Forzar LLaMA 3.3 en Groq (14.400 solicitudes gratuitas/día, ultra rápido):
-python main.py chat --user-id suna --backend llama
+python main.py chat --user-id usuario_a --backend llama
 
 # Forzar Gemini:
-python main.py chat --user-id suna --backend gemini
+python main.py chat --user-id usuario_a --backend gemini
 ```
 
 ### C. Chat con Voz Clonada y Reproducción en Altavoces
 ```powershell
 # Responde por texto y además sintetiza la voz con F5-TTS y la reproduce por tus parlantes:
-python main.py chat --user-id suna --voice --play
+python main.py chat --user-id usuario_a --voice --play
 
-# Con Mateo:
-python main.py chat --user-id mateo --voice --play
+# Con otro usuario:
+python main.py chat --user-id usuario_b --voice --play
 ```
 
 ### D. Pregunta única no interactiva (`--prompt`)
 ```powershell
 # Hacer una sola consulta directa sin entrar al loop del chat:
-python main.py chat --user-id suna --prompt "Buenas che, cómo andás?"
-python main.py chat --user-id suna --prompt "Che Suna, estás para jugar o qué?"
+python main.py chat --user-id usuario_a --prompt "Buenas che, cómo andás?"
+python main.py chat --user-id usuario_a --prompt "Che, estás para jugar o qué?"
 ```
 
 ---
@@ -72,16 +72,16 @@ Genera archivos de audio `.wav` con la voz clonada de cualquier amigo a partir d
 
 ```powershell
 # Sintetizar una frase y escucharla de inmediato por los altavoces:
-python main.py tts --user-id suna --text "Buenas gente, sale partida hoy o están durmiendo?" --play
+python main.py tts --user-id usuario_a --text "Buenas gente, sale partida hoy o están durmiendo?" --play
 
-# Con la voz de Mateo:
-python main.py tts --user-id mateo --text "No te la puedo creer, mirá lo que pasó en el juego." --play
+# Con la voz de otro usuario:
+python main.py tts --user-id usuario_b --text "No te la puedo creer, mirá lo que pasó en el juego." --play
 
-# Con la voz de Marce:
-python main.py tts --user-id saframa --text "Che, ya quedó listo el código, prueben entrar ahora." --play
+# Con la voz de un tercer perfil:
+python main.py tts --user-id usuario_c --text "Che, ya quedó listo el código, prueben entrar ahora." --play
 
 # Guardar el audio generado en una ruta personalizada (sin reproducir):
-python main.py tts --user-id suna --text "Audio de prueba guardado en disco." --output "../../storage/saludo_suna.wav"
+python main.py tts --user-id usuario_a --text "Audio de prueba guardado en disco." --output "../../storage/saludo_usuario.wav"
 ```
 
 ---
@@ -102,31 +102,31 @@ python main.py user list
 python main.py user vocab
 
 # Ver el vocabulario de un usuario en específico:
-python main.py user vocab --user-id suna
-python main.py user vocab --user-id mateo
+python main.py user vocab --user-id usuario_a
+python main.py user vocab --user-id usuario_b
 
 # Ver el Top 50 palabras filtrando conectores comunes (el, la, que, de):
-python main.py user vocab --user-id suna --top 50 --filter-stopwords
+python main.py user vocab --user-id usuario_a --top 50 --filter-stopwords
 ```
 
 ### C. Ver ficha psicológica y técnica completa (`user show`)
 ```powershell
 # Muestra Big Five, dinámicas sociales, citas textuales y datos de fondo:
-python main.py user show --user-id suna
-python main.py user show --user-id mateo
-python main.py user show --user-id saframa
+python main.py user show --user-id usuario_a
+python main.py user show --user-id usuario_b
+python main.py user show --user-id usuario_c
 ```
 
 ### D. Actualizar apodos, notas o datos a mano (`user update`)
 ```powershell
 # Agregar notas de contexto (recuerda que el bot las usa como memoria pasiva sin forzarlas):
-python main.py user update --user-id suna --add-notes "juega LoL en top, hincha de Peñarol"
+python main.py user update --user-id usuario_a --add-notes "suele jugar en grupo los fines de semana"
 
 # Agregar apodos con los que le llaman en Discord:
-python main.py user update --user-id suna --add-nicknames "franquito,enano"
+python main.py user update --user-id usuario_a --add-nicknames "apodo_1,apodo_2"
 
 # Cambiar nombre visible:
-python main.py user update --user-id mateo --display-name "Mateo"
+python main.py user update --user-id usuario_b --display-name "Usuario B"
 ```
 
 ### E. Crear un nuevo usuario manualmente (`user create`)
@@ -179,7 +179,7 @@ python main.py context --session 2026-09-25_18-41-13 --tree
 
 ## 6. ⚡ ACCESOS DIRECTOS (.BAT)
 
-En la carpeta raíz del proyecto (`c:\Users\safra\Documents\antigravity\clever-hypatia`), tienes ejecutables de doble clic listos:
+En la carpeta raíz del proyecto, tienes ejecutables de doble clic listos:
 
 | Archivo | Qué hace |
 | :--- | :--- |
@@ -203,5 +203,5 @@ nvidia-smi
 ---
 
 ### 💡 Consejos de Uso:
-1. **Identificadores flexibles:** Puedes usar el ID numérico (`960401021757169694`), su username de Discord (`garmadius`), su display name (`Suna`) o cualquiera de sus apodos (`suna`). El sistema los resuelve todos automáticamente.
+1. **Identificadores flexibles:** Puedes usar el ID numérico (`123456789012345678`), su username de Discord (`usuario_a`), su display name (`Usuario A`) o cualquiera de sus apodos. El sistema los resuelve todos automáticamente.
 2. **Audio purgado:** No te preocupes por el espacio en disco; los archivos `.ogg` pesados se borran automáticamente tras transcribirse, dejando solo el texto y una muestra dorada de 60 segundos por usuario para la clonación de voz.

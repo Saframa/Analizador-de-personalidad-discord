@@ -104,8 +104,8 @@ def test_session_transcript_conforms_to_schema():
         utterances=[
             Utterance(
                 id=1,
-                user_id="438796478035787780",
-                username="saframa",
+                user_id="111111111111111111",
+                username="usuario_a",
                 start_time=1.45,
                 end_time=3.80,
                 duration=2.35,
@@ -115,8 +115,8 @@ def test_session_transcript_conforms_to_schema():
             ),
             Utterance(
                 id=2,
-                user_id="665372153964920858",
-                username="tinixx8917",
+                user_id="222222222222222222",
+                username="usuario_b",
                 start_time=4.10,
                 end_time=6.20,
                 duration=2.10,

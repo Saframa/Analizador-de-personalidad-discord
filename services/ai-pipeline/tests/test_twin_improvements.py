@@ -104,20 +104,20 @@ def write_session(storage, session_id, utterances):
 def storage(tmp_path):
     """Storage con una sesión que mezcla pares buenos, alucinaciones y pares sin contenido."""
     write_session(tmp_path, "2026-10-01_22-00-00", [
-        utt(1, "f1", "tinixx8917", 0.0, "Subtítulos por la comunidad de Amara.org"),
-        utt(2, "me", "saframa", 2.5, "Sí, está el palo todo vacío."),
-        utt(3, "f2", "garmadius", 10.0, "¡Ay!"),
-        utt(4, "me", "saframa", 12.5, "¿Esto te va a ganar jugar?"),
-        utt(5, "f1", "tinixx8917", 20.0, "¿Jugamos una de Rocket League esta noche?"),
-        utt(6, "me", "saframa", 22.5, "De una, pero la Rocket League la jugamos después de cenar."),
-        utt(7, "f2", "garmadius", 30.0, "¿Cómo te fue en el parcial de física?"),
-        utt(8, "me", "saframa", 32.5, "Horrible bo, el parcial de física me mató."),
+        utt(1, "f1", "usuario_c", 0.0, "Subtítulos por la comunidad de Amara.org"),
+        utt(2, "me", "usuario_a", 2.5, "Sí, está el palo todo vacío."),
+        utt(3, "f2", "usuario_b", 10.0, "¡Ay!"),
+        utt(4, "me", "usuario_a", 12.5, "¿Esto te va a ganar jugar?"),
+        utt(5, "f1", "usuario_c", 20.0, "¿Jugamos una de Rocket League esta noche?"),
+        utt(6, "me", "usuario_a", 22.5, "De una, pero la Rocket League la jugamos después de cenar."),
+        utt(7, "f2", "usuario_b", 30.0, "¿Cómo te fue en el parcial de física?"),
+        utt(8, "me", "usuario_a", 32.5, "Horrible bo, el parcial de física me mató."),
     ])
     write_session(tmp_path, "2026-10-02_22-00-00", [
-        utt(1, "f2", "garmadius", 0.0, "¿Viste el capítulo nuevo de Bleach?"),
-        utt(2, "me", "saframa", 2.5, "Todavía no, no me hagas spoiler de Bleach."),
-        utt(3, "f1", "tinixx8917", 10.0, "no no no no no no no no"),
-        utt(4, "me", "saframa", 12.5, "Gracias por ver el video, suscríbete al canal."),
+        utt(1, "f2", "usuario_b", 0.0, "¿Viste el capítulo nuevo de Bleach?"),
+        utt(2, "me", "usuario_a", 2.5, "Todavía no, no me hagas spoiler de Bleach."),
+        utt(3, "f1", "usuario_c", 10.0, "no no no no no no no no"),
+        utt(4, "me", "usuario_a", 12.5, "Gracias por ver el video, suscríbete al canal."),
     ])
     return tmp_path
 
@@ -195,7 +195,7 @@ def test_retrieve_relevant_pairs_matches_topic(storage):
 
 
 def test_turn_prompt_includes_relevant_moments(storage):
-    profile = make_profile("me", "saframa", "Marce")
+    profile = make_profile("me", "usuario_a", "Alex")
     chat = DigitalTwinChat(
         profile=profile,
         base_storage_dir=str(storage),
@@ -226,26 +226,26 @@ def test_distinctive_vocabulary_skips_stopwords():
 # ------------------------------------------------------------------
 
 def test_handles_are_translated_to_names():
-    friend = make_profile("f1", "quanlinglingdingle7203", "Quan")
-    other = make_profile("f2", "garmadius", None, nicknames=["Suna"])
+    friend = make_profile("f1", "handle_alfa_99", "Alfa")
+    other = make_profile("f2", "usuario_b", None, nicknames=["Beta"])
     profile = make_profile(
-        "me", "saframa", "Marce",
+        "me", "usuario_a", "Alex",
         social_dynamics=SocialDynamics(
-            closest_friends=["quanlinglingdingle7203", "garmadius"],
-            teasing_targets=["quanlinglingdingle7203", "garmadius"],
+            closest_friends=["handle_alfa_99", "usuario_b"],
+            teasing_targets=["handle_alfa_99", "usuario_b"],
         ),
     )
     lookup = build_name_lookup([friend, other, profile])
     prompt = compile_twin_prompt(
         profile,
-        few_shot_dialogues=[{"friend": "garmadius", "context": "¿Jugamos?", "reply": "Dale, en un rato."}],
+        few_shot_dialogues=[{"friend": "usuario_b", "context": "¿Jugamos?", "reply": "Dale, en un rato."}],
         name_lookup=lookup,
     )
 
-    assert "quanlinglingdingle7203" not in prompt
-    assert "a los que además chicaneás con confianza: Quan, Suna" in prompt
+    assert "handle_alfa_99" not in prompt
+    assert "a los que además chicaneás con confianza: Alfa, Beta" in prompt
     assert "Otros amigos cercanos" not in prompt  # listas idénticas se unifican
-    assert 'Suna: "¿Jugamos?"' in prompt
+    assert 'Beta: "¿Jugamos?"' in prompt
 
 
 # ------------------------------------------------------------------
@@ -254,24 +254,24 @@ def test_handles_are_translated_to_names():
 
 def test_prompt_knows_who_is_talking():
     friend = make_profile(
-        "f2", "garmadius", "Suna",
-        nicknames=["Suna", "Garma"],
+        "f2", "usuario_b", "Beta",
+        nicknames=["Beta", "Beti"],
         preferences=UserPreferences(likes=["Rocket League"], dislikes=[]),
     )
     profile = make_profile(
-        "me", "saframa", "Marce",
-        social_dynamics=SocialDynamics(closest_friends=["garmadius"], teasing_targets=["garmadius"]),
+        "me", "usuario_a", "Alex",
+        social_dynamics=SocialDynamics(closest_friends=["usuario_b"], teasing_targets=["usuario_b"]),
     )
     prompt = compile_twin_prompt(profile, interlocutor=friend)
 
-    assert "Te está escribiendo Suna (le dicen Garma)" in prompt
+    assert "Te está escribiendo Beta (le dicen Beti)" in prompt
     assert "Es de tus amigos más cercanos." in prompt
-    assert "Con Suna tenés confianza para chicanear." in prompt
+    assert "Con Beta tenés confianza para chicanear." in prompt
     assert "Sabés que le gusta: Rocket League." in prompt
 
 
 def test_interlocutor_equal_to_twin_is_ignored():
-    profile = make_profile("me", "saframa", "Marce")
+    profile = make_profile("me", "usuario_a", "Alex")
     prompt = compile_twin_prompt(profile, interlocutor=profile)
     assert "CON QUIÉN ESTÁS HABLANDO" not in prompt
 
@@ -281,14 +281,14 @@ def test_interlocutor_equal_to_twin_is_ignored():
 # ------------------------------------------------------------------
 
 def test_template_has_no_shouted_prohibitions():
-    prompt = compile_twin_prompt(make_profile("me", "saframa", "Marce"))
+    prompt = compile_twin_prompt(make_profile("me", "usuario_a", "Alex"))
     for banned in ["PROHIBIDO", "NUNCA", "⚠️", "ordenador", "chido", "codeando"]:
         assert banned not in prompt
     assert prompt.count("informática") == 1
 
 
 def test_tech_profile_skips_tech_rule():
-    profile = make_profile("me", "saframa", "Marce", notes=["es programador web"])
+    profile = make_profile("me", "usuario_a", "Alex", notes=["es programador web"])
     prompt = compile_twin_prompt(profile)
     assert "La informática no es lo tuyo" not in prompt
 
@@ -298,7 +298,7 @@ def test_tech_profile_skips_tech_rule():
 # ------------------------------------------------------------------
 
 def test_big_five_described_as_behavior():
-    profile = make_profile("me", "saframa", "Marce")
+    profile = make_profile("me", "usuario_a", "Alex")
     profile.big_five.extraversion = TraitEvaluation(score=0.88, confidence=0.9, evidence_quotes=[])
     profile.big_five.neuroticism = TraitEvaluation(score=0.9, confidence=0.1, evidence_quotes=[])
     lines = describe_big_five(profile.big_five)
@@ -314,18 +314,18 @@ def test_big_five_described_as_behavior():
 # ------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw,expected", [
-    ("Marce: ta, de una", "ta, de una"),
+    ("Alex: ta, de una", "ta, de una"),
     ('"ni idea che"', "ni idea che"),
     ("*se ríe* jajaja sos un perro 😂", "jajaja sos un perro"),
-    ("dale, voy\nSuna: buenísimo", "dale, voy"),
-    ("saframa (Marce): todo bien", "todo bien"),
+    ("dale, voy\nBeta: buenísimo", "dale, voy"),
+    ("usuario_a (Alex): todo bien", "todo bien"),
 ])
 def test_clean_reply(raw, expected):
-    assert clean_reply(raw, ["saframa", "Marce", "Suna"]) == expected
+    assert clean_reply(raw, ["usuario_a", "Alex", "Beta"]) == expected
 
 
 def _gemini_chat(model_name):
-    profile = make_profile("me", "saframa", "Marce")
+    profile = make_profile("me", "usuario_a", "Alex")
     chat = DigitalTwinChat(
         profile=profile,
         api_key="fake_key",
@@ -333,7 +333,7 @@ def _gemini_chat(model_name):
         llama_client=unavailable_llama(),
     )
     response = MagicMock()
-    response.text = "Marce: ta, todo bien"
+    response.text = "Alex: ta, todo bien"
     chat._client = MagicMock()
     chat._client.models.generate_content.return_value = response
     return chat
@@ -365,7 +365,7 @@ def test_backend_label_reports_real_llama_provider():
     llama.chat.return_value = "acá ando"
     llama.last_provider = "OpenRouter"
     llama.last_model = "meta-llama/llama-3.3-70b-instruct:free"
-    chat = DigitalTwinChat(profile=make_profile("me", "saframa"), backend="llama", llama_client=llama)
+    chat = DigitalTwinChat(profile=make_profile("me", "usuario_a"), backend="llama", llama_client=llama)
 
     chat.send_message("¿qué hacés?")
     assert chat.backend_used == "OpenRouter · meta-llama/llama-3.3-70b-instruct:free"
@@ -378,7 +378,7 @@ def test_api_rebuilds_twin_when_profile_changes(tmp_path, monkeypatch):
     profile_dir = tmp_path / "profiles" / "me"
     profile_dir.mkdir(parents=True)
     profile_path = profile_dir / "profile.json"
-    profile_path.write_text(make_profile("me", "saframa", "Marce").model_dump_json(), encoding="utf-8")
+    profile_path.write_text(make_profile("me", "usuario_a", "Alex").model_dump_json(), encoding="utf-8")
 
     class OfflineChat(DigitalTwinChat):
         def __init__(self, **kwargs):
@@ -411,7 +411,7 @@ def test_markers_are_capped_and_ordered_by_frequency():
     slang = [f"modismo{i}" for i in range(50)] + ["boludo", "che"]
     vocab = {"che": 300, "bo": 200, "boludo": 500, **{f"muletilla{i}": 1 for i in range(30)}, **{f"modismo{i}": 1 for i in range(50)}}
     profile = make_profile(
-        "me", "saframa",
+        "me", "usuario_a",
         dialect_markers=DialectMarkers(
             rioplatense_frequency=0.3,
             favorite_slang=slang,
@@ -434,8 +434,8 @@ def test_lore_drops_hallucinations_and_analyzer_notes():
     from core.contracts.models import GroupLore
 
     profile = make_profile(
-        "me", "saframa",
-        group_lore=GroupLore(external_entities=["Discord", "Amara.org", "juego (contexto implícito)", "rival (mencionado por garmadius)"]),
+        "me", "usuario_a",
+        group_lore=GroupLore(external_entities=["Discord", "Amara.org", "juego (contexto implícito)", "rival (mencionado por usuario_b)"]),
         preferences=UserPreferences(likes=["Nada (canción de Moana)"], dislikes=[]),
     )
     prompt = compile_twin_prompt(profile)
@@ -445,6 +445,6 @@ def test_lore_drops_hallucinations_and_analyzer_notes():
 
 
 def test_tech_detected_from_likes():
-    profile = make_profile("me", "saframa", preferences=UserPreferences(likes=["GeneXus"], dislikes=[]))
+    profile = make_profile("me", "usuario_a", preferences=UserPreferences(likes=["GeneXus"], dislikes=[]))
     prompt = compile_twin_prompt(profile)
     assert "La informática no es lo tuyo" not in prompt

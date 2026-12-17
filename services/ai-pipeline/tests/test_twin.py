@@ -44,8 +44,8 @@ from core.twin.chat_session import DigitalTwinChat
 def mock_profile():
     return UserProfile(
         version="1.0.0",
-        user_id="438796478035787780",
-        username="saframa",
+        user_id="111111111111111111",
+        username="usuario_a",
         last_updated=datetime.now(timezone.utc),
         total_sessions_analyzed=3,
         total_speaking_seconds=120.5,
@@ -104,7 +104,7 @@ def mock_profile():
             favorite_slang=["flama", "salado", "de menos"],
             discourse_fillers=["bo", "ta", "che", "mirá"],
         ),
-        clean_voice_samples=["clean_samples/438796478035787780/sample_clean_60s.wav"],
+        clean_voice_samples=["clean_samples/111111111111111111/sample_clean_60s.wav"],
     )
 
 
@@ -119,7 +119,7 @@ def mock_transcript():
             Utterance(
                 id=1,
                 user_id="user_friend",
-                username="tinixx8917",
+                username="usuario_b",
                 start_time=1.0,
                 end_time=3.0,
                 duration=2.0,
@@ -129,8 +129,8 @@ def mock_transcript():
             ),
             Utterance(
                 id=2,
-                user_id="438796478035787780",
-                username="saframa",
+                user_id="111111111111111111",
+                username="usuario_a",
                 start_time=3.5,
                 end_time=6.0,
                 duration=2.5,
@@ -141,7 +141,7 @@ def mock_transcript():
             Utterance(
                 id=3,
                 user_id="user_friend",
-                username="tinixx8917",
+                username="usuario_b",
                 start_time=20.0,  # Brecha temporal amplia (> 12 seg)
                 end_time=22.0,
                 duration=2.0,
@@ -151,8 +151,8 @@ def mock_transcript():
             ),
             Utterance(
                 id=4,
-                user_id="438796478035787780",
-                username="saframa",
+                user_id="111111111111111111",
+                username="usuario_a",
                 start_time=45.0,  # Brecha de 23s
                 end_time=47.0,
                 duration=2.0,
@@ -173,7 +173,7 @@ def test_calculate_twin_temperature(mock_profile):
 
 
 def test_extract_few_shot_dialogues(mock_transcript):
-    dialogues = extract_few_shot_dialogues(mock_transcript, "438796478035787780", max_pairs=3)
+    dialogues = extract_few_shot_dialogues(mock_transcript, "111111111111111111", max_pairs=3)
     # Debe capturar el par (1, 2) porque la brecha es de 0.5s <= 12s
     assert len(dialogues) == 1
     assert "bot" in dialogues[0]["context"]
@@ -184,7 +184,7 @@ def test_compile_twin_prompt(mock_profile):
     few_shots = [{"context": "¿Probamos el audio?", "reply": "De una bo, arrancá."}]
     prompt = compile_twin_prompt(mock_profile, few_shots)
 
-    assert "saframa" in prompt
+    assert "usuario_a" in prompt
     assert "El Conductor / Instigador Conversacional" in prompt
     assert "chicanas afectuosas" in prompt
     assert "flama" in prompt
@@ -202,7 +202,7 @@ def test_digital_twin_chat_mock(mock_profile):
     chat = DigitalTwinChat(profile=mock_profile, mock=True)
 
     # 1. Enviar mensaje inicial
-    reply1 = chat.send_message("Hola Marce, ¿cómo andás?")
+    reply1 = chat.send_message("Hola, ¿cómo andás?")
     assert len(reply1) > 5
     assert len(chat.history) == 2  # 1 user + 1 assistant
 

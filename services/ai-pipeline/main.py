@@ -1286,7 +1286,7 @@ def main():
         "--user-id",
         type=str,
         default=None,
-        help="ID o nombre de usuario de Discord a emular (ej. 438796478035787780 o saframa)",
+        help="ID o nombre de usuario de Discord a emular (ej. 123456789012345678 o usuario_ejemplo)",
     )
     chat_parser.add_argument(
         "--model",
@@ -1342,7 +1342,7 @@ def main():
         "--user-id",
         type=str,
         required=True,
-        help="ID o nombre de usuario de Discord a emular (ej. 438796478035787780 o saframa)",
+        help="ID o nombre de usuario de Discord a emular (ej. 123456789012345678 o usuario_ejemplo)",
     )
     tts_parser.add_argument(
         "--text",

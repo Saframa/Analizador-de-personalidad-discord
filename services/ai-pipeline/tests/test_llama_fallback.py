@@ -26,9 +26,9 @@ def sample_user_profile():
     trait = TraitEvaluation(score=0.7, confidence=0.8, evidence_quotes=[])
     return UserProfile(
         version="1.0.0",
-        user_id="960401021757169694",
-        username="garmadius",
-        display_name="Suna",
+        user_id="222222222222222222",
+        username="usuario_b",
+        display_name="Beta",
         last_updated=datetime.now(timezone.utc),
         total_sessions_analyzed=5,
         total_speaking_seconds=500.0,
@@ -83,8 +83,8 @@ def test_llama_client_groq_call():
         client._groq_client = mock_groq
 
         reply = client.chat(
-            system_prompt="Eres Suna",
-            messages=[{"role": "user", "text": "Hola Suna"}],
+            system_prompt="Eres Beta",
+            messages=[{"role": "user", "text": "Hola Beta"}],
             temperature=0.75,
         )
 
@@ -114,7 +114,7 @@ def test_digital_twin_fallback_to_llama_on_gemini_error(sample_user_profile):
     mock_gemini_client.models.generate_content.side_effect = Exception("429 RESOURCE_EXHAUSTED. Quota exceeded.")
     chat._client = mock_gemini_client
 
-    reply = chat.send_message("¿Qué hacés Suna?")
+    reply = chat.send_message("¿Qué hacés Beta?")
 
     assert reply == "¡Bo, acá andamos con la física, flama total!"
     mock_llama.chat.assert_called_once()

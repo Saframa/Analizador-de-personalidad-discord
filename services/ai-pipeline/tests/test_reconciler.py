@@ -46,7 +46,7 @@ def test_reconcile_orphan_sessions_empty_aborted(tmp_path):
     audio_dir.mkdir(parents=True)
 
     # Crear audio vacío de prueba
-    empty_ogg = audio_dir / "438796478035787780.ogg"
+    empty_ogg = audio_dir / "111111111111111111.ogg"
     empty_ogg.write_bytes(b"OggS" + b"\x00" * 103)
 
     result = reconcile_orphan_sessions(str(storage_dir))
@@ -76,7 +76,7 @@ def test_reconcile_orphan_sessions_active_interrupted(tmp_path):
     audio_dir.mkdir(parents=True)
 
     # Crear audio con voz real
-    real_wav = audio_dir / "438796478035787780.wav"
+    real_wav = audio_dir / "111111111111111111.wav"
     with wave.open(str(real_wav), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -91,7 +91,7 @@ def test_reconcile_orphan_sessions_active_interrupted(tmp_path):
 
     meta = SessionMetadata.model_validate_json(meta_file.read_text(encoding="utf-8"))
     assert meta.duration_seconds >= 1.0
-    assert "438796478035787780" in meta.audio_files
+    assert "111111111111111111" in meta.audio_files
 
     # transcript.json no debe existir aún para permitir que Whisper lo procese
     assert not (raw_dir / "transcript.json").exists()

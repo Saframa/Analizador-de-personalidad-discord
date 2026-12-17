@@ -59,15 +59,15 @@ class TestJsonSchemaValidation:
             "affinities": {
                 "222222222222222222": {
                     "user_id": "222222222222222222",
-                    "username": "kevinjaffe",
+                    "username": "usuario_b",
                     "interaction_count": 5,
                     "reply_count": 3,
                     "affinity_score": 0.85,
                     "notes": "amigo cercano",
                 }
             },
-            "closest_friends": ["kevinjaffe"],
-            "teasing_targets": ["kevinjaffe"],
+            "closest_friends": ["usuario_b"],
+            "teasing_targets": ["usuario_b"],
         }
         data["group_lore"] = {
             "inside_jokes": ["dar flama", "el bot"],
@@ -91,7 +91,7 @@ class TestJsonSchemaValidation:
         }
         jsonschema.validate(instance=data, schema=schema)
         profile = UserProfile.model_validate(data)
-        assert profile.social_dynamics.closest_friends == ["kevinjaffe"]
+        assert profile.social_dynamics.closest_friends == ["usuario_b"]
         assert profile.group_lore.inside_jokes == ["dar flama", "el bot"]
 
 

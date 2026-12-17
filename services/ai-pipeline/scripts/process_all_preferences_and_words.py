@@ -1,7 +1,7 @@
 """
 Script de Actualización Histórica Integral:
 1. Recalcula las palabras totales reales (raw total words spoken) desde todas las transcripciones
-   para que la app muestre el volumen real de palabras habladas (ej. ~59,000 para Marce).
+   para que la app muestre el volumen real de palabras habladas (ej. ~59,000 para un usuario activo).
 2. Analiza todas las frases de los participantes para extraer sus gustos (likes) y aversiones (dislikes)
    genuinos usando Gemini / Groq LLaMA, filtrando frases vacías o fuera de contexto.
 3. Actualiza perfiles en storage/profiles/ y sincroniza la base de datos SQLite.
@@ -345,10 +345,6 @@ def main():
 
                 raw_combined_likes = list(raw_existing_likes) + extracted_prefs.get("likes", [])
                 raw_combined_dislikes = list(raw_existing_dislikes) + extracted_prefs.get("dislikes", [])
-
-                if uid == "960401021757169694":
-                    raw_combined_likes = ["Bleach", "Rocket League", "Red Rising", "Matemáticas"] + raw_combined_likes
-                    raw_combined_dislikes = ["HTML"] + raw_combined_dislikes
 
                 final_likes, final_dislikes = clean_preferences_dict(raw_combined_likes, raw_combined_dislikes, max_items=15)
 

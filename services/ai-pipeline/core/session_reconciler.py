@@ -154,8 +154,8 @@ def reconcile_orphan_sessions(
                 meta = SessionMetadata(
                     version="1.0.0",
                     session_id=s_id,
-                    guild_id="1475942148393140305",
-                    channel_id="1475942151895388262",
+                    guild_id="000000000000000000",
+                    channel_id="000000000000000000",
                     channel_name="General",
                     started_at=started_at,
                     ended_at=started_at,
@@ -248,8 +248,8 @@ def reconcile_orphan_sessions(
                 meta = SessionMetadata(
                     version="1.0.0",
                     session_id=s_id,
-                    guild_id="1475942148393140305",
-                    channel_id="1475942151895388262",
+                    guild_id="000000000000000000",
+                    channel_id="000000000000000000",
                     channel_name="General",
                     started_at=started_at,
                     ended_at=started_at,
@@ -298,8 +298,8 @@ def reconcile_orphan_sessions(
                 meta = SessionMetadata(
                     version="1.0.0",
                     session_id=s_id,
-                    guild_id="1475942148393140305",
-                    channel_id="1475942151895388262",
+                    guild_id="000000000000000000",
+                    channel_id="000000000000000000",
                     channel_name="General",
                     started_at=started_at,
                     ended_at=ended_at,

@@ -76,10 +76,10 @@ def test_list_users():
 def test_summary_table():
     with tempfile.TemporaryDirectory() as tmp_dir:
         manager = UserManager(tmp_dir)
-        manager.create_user(user_id="438796478035787780", username="marce", nicknames=["fiera"])
+        manager.create_user(user_id="111111111111111111", username="usuario_a", nicknames=["apodo1"])
 
         table = manager.get_summary_table()
         assert len(table) == 1
-        assert table[0]["username"] == "marce"
-        assert "fiera" in table[0]["nicknames"]
+        assert table[0]["username"] == "usuario_a"
+        assert "apodo1" in table[0]["nicknames"]
         assert "voice_ready" in table[0]

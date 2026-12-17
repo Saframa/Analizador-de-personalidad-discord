@@ -39,13 +39,13 @@ def test_discourse_threader_reconstruction():
     # Simular una interacción típica de Discord
     now = datetime.now(timezone.utc)
     utterances = [
-        # Hilo 1: Pregunta de Kevin y respuesta de Marce
-        Utterance(id=1, user_id="101", username="kevinjaffe", start_time=1.0, end_time=3.0, duration=2.0, confidence=0.95, text="¿El bot está grabando ahora?"),
-        Utterance(id=2, user_id="102", username="saframa", start_time=3.5, end_time=5.0, duration=1.5, confidence=0.95, text="Sí, Kevin, está grabando flama."),
+        # Hilo 1: Pregunta de Usuario 1 y respuesta de Usuario 2
+        Utterance(id=1, user_id="101", username="usuario_1", start_time=1.0, end_time=3.0, duration=2.0, confidence=0.95, text="¿El bot está grabando ahora?"),
+        Utterance(id=2, user_id="102", username="usuario_2", start_time=3.5, end_time=5.0, duration=1.5, confidence=0.95, text="Sí, está grabando flama."),
         
-        # Hilo 2 (mucho después): Arbustin cambiando de tema
-        Utterance(id=3, user_id="103", username="tinixx8917", start_time=25.0, end_time=27.0, duration=2.0, confidence=0.95, text="Che, ¿jugamos una partidita de LoL?"),
-        Utterance(id=4, user_id="102", username="saframa", start_time=27.5, end_time=29.0, duration=1.5, confidence=0.95, text="Dale, abrí el cliente."),
+        # Hilo 2 (mucho después): Usuario 3 cambiando de tema
+        Utterance(id=3, user_id="103", username="usuario_3", start_time=25.0, end_time=27.0, duration=2.0, confidence=0.95, text="Che, ¿jugamos una partidita?"),
+        Utterance(id=4, user_id="102", username="usuario_2", start_time=27.5, end_time=29.0, duration=1.5, confidence=0.95, text="Dale, abrí el cliente."),
     ]
 
     transcript = SessionTranscript(
@@ -62,28 +62,28 @@ def test_discourse_threader_reconstruction():
 
     # Hilo 1
     t1 = threads[0]
-    assert "kevinjaffe" in t1.participants
-    assert "saframa" in t1.participants
-    assert t1.turns[1].reply_to_utterance_id == "u_0"  # Marce responde a Kevin
+    assert "usuario_1" in t1.participants
+    assert "usuario_2" in t1.participants
+    assert t1.turns[1].reply_to_utterance_id == "u_0"  # Usuario 2 responde a Usuario 1
     assert t1.turns[1].reply_confidence > 0.4
 
     # Hilo 2
     t2 = threads[1]
-    assert "tinixx8917" in t2.participants
-    assert t2.turns[1].reply_to_utterance_id == "u_2"  # Marce responde a Arbustin
+    assert "usuario_3" in t2.participants
+    assert t2.turns[1].reply_to_utterance_id == "u_2"  # Usuario 2 responde a Usuario 3
 
 
 def test_discourse_threader_with_user_manager_nicknames(tmp_path):
     """Verifica que los apodos registrados en UserManager aumenten la probabilidad de enlace."""
     u_mgr = UserManager(str(tmp_path))
-    u_mgr.create_user(user_id="101", username="kevinjaffe", nicknames=["cabeza", "kev"])
+    u_mgr.create_user(user_id="101", username="usuario_1", nicknames=["apodo1", "usu"])
 
     threader = DiscourseThreader(user_manager=u_mgr)
 
     now = datetime.now(timezone.utc)
     utterances = [
-        Utterance(id=1, user_id="101", username="kevinjaffe", start_time=1.0, end_time=2.5, duration=1.5, confidence=0.95, text="Hola a todos."),
-        Utterance(id=2, user_id="102", username="saframa", start_time=4.0, end_time=6.0, duration=2.0, confidence=0.95, text="¿Qué hacés, cabeza? Todo bien."),
+        Utterance(id=1, user_id="101", username="usuario_1", start_time=1.0, end_time=2.5, duration=1.5, confidence=0.95, text="Hola a todos."),
+        Utterance(id=2, user_id="102", username="usuario_2", start_time=4.0, end_time=6.0, duration=2.0, confidence=0.95, text="¿Qué hacés, apodo1? Todo bien."),
     ]
 
     transcript = SessionTranscript(

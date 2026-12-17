@@ -10,7 +10,7 @@ El sistema está construido bajo tres principios fundamentales:
 
 1. **Diseño Basado en Contratos Inmutables (*Contract-First Architecture*):**
    * Los servicios no comparten memoria ni base de datos centralizada.
-   * La comunicación entre el grabador de Discord (Node.js) y el pipeline de IA (Python) se realiza exclusivamente mediante archivos JSON atómicos que cumplen esquemas formales JSON Schema Draft-07 ubicados en [`docs/specs/`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/docs/specs/).
+   * La comunicación entre el grabador de Discord (Node.js) y el pipeline de IA (Python) se realiza exclusivamente mediante archivos JSON atómicos que cumplen esquemas formales JSON Schema Draft-07 ubicados en [`docs/specs/`](../specs/).
    * Toda escritura se realiza mediante el patrón *Atomic File Write* (`.tmp` seguido de reemplazo atómico a nivel de sistema de archivos) para garantizar inmunidad contra cierres abruptos o cortes de energía.
 
 2. **Desacoplamiento Estricto de Cómputo:**
@@ -26,7 +26,7 @@ El sistema está construido bajo tres principios fundamentales:
 
 ## 2. Flujo de Datos y Capa de Persistencia
 
-El almacenamiento local se organiza en [`storage/`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/storage):
+El almacenamiento local se organiza en [`storage/`](../../storage):
 
 ```text
 storage/
@@ -72,13 +72,13 @@ storage/
 
 #### 1. Detección de Actividad Vocal (VAD) y Solapamientos (`core/vad/`)
 * Emplea **Silero VAD v5** sobre PyTorch para segmentar el habla con precisión de milisegundos.
-* [`find_overlapping_speakers()`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/services/ai-pipeline/core/vad/overlap_detector.py) calcula exactamente qué participantes hablaron al mismo tiempo.
-* [`extract_non_overlapping_intervals()`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/services/ai-pipeline/core/vad/overlap_detector.py) aísla fragmentos libres de ruido y de otras voces con un margen de seguridad de $150$ ms.
+* [`find_overlapping_speakers()`](../../services/ai-pipeline/core/vad/overlap_detector.py) calcula exactamente qué participantes hablaron al mismo tiempo.
+* [`extract_non_overlapping_intervals()`](../../services/ai-pipeline/core/vad/overlap_detector.py) aísla fragmentos libres de ruido y de otras voces con un margen de seguridad de $150$ ms.
 
 #### 2. Transcripción Acelerada (`core/stt/`)
 * **faster-whisper** ejecutado con **CTranslate2** en modo FP16 sobre la GPU NVIDIA GeForce RTX 4070.
 * Inyecta *hotwords* específicos de la jerga uruguaya (`bo`, `ta`, `salado`, `flama`, `chicana`) para maximizar la precisión de transcripción fonética local.
-* Genera el archivo [`transcript.json`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/docs/specs/transcript.schema.json) sincronizado con timestamps y usuarios.
+* Genera el archivo [`transcript.json`](../specs/transcript.schema.json) sincronizado con timestamps y usuarios.
 
 #### 3. Curación de Muestras de Voz (`core/curator/`)
 * Selecciona los mejores intervalos sin solapamiento de cada amigo hasta alcanzar un acumulado de 60 segundos.
@@ -136,7 +136,7 @@ storage/
 
 ## 4. Guía Operativa de Comandos CLI
 
-El script [`services/ai-pipeline/main.py`](file:///c:/Users/safra/Documents/antigravity/clever-hypatia/services/ai-pipeline/main.py) centraliza la orquestación mediante subcomandos:
+El script [`services/ai-pipeline/main.py`](../../services/ai-pipeline/main.py) centraliza la orquestación mediante subcomandos:
 
 | Subcomando | Propósito | Ejemplo de Uso |
 | :--- | :--- | :--- |
@@ -146,11 +146,11 @@ El script [`services/ai-pipeline/main.py`](file:///c:/Users/safra/Documents/anti
 | `context` | Visualiza árboles discursivos e hilos conversacionales | `python main.py context --session latest` |
 | `user list` | Lista todos los usuarios registrados en el sistema | `python main.py user list` |
 | `user create` | Registra un nuevo amigo con apodos y notas iniciales | `python main.py user create --user-id 123 --username fiera --nicknames "fifi,perro"` |
-| `user show` | Muestra la ficha técnica completa y multidimensional de un amigo | `python main.py user show --user-id saframa` |
-| `user update` | Actualiza apodos, notas o datos personales de un usuario | `python main.py user update --user-id saframa --add-notes "juega LoL"` |
-| `chat` | Chatea interactivamente con el Gemelo Digital | `python main.py chat --user-id saframa` |
-| `chat --voice` | Chatea y escucha las respuestas habladas con su voz clonada | `python main.py chat --user-id saframa --voice --play` |
-| `tts` | Sintetiza cualquier texto arbitrario con la voz de un amigo | `python main.py tts --user-id saframa --text "Bo mirá esto" --play` |
+| `user show` | Muestra la ficha técnica completa y multidimensional de un participante | `python main.py user show --user-id usuario_ejemplo` |
+| `user update` | Actualiza apodos, notas o datos personales de un usuario | `python main.py user update --user-id usuario_ejemplo --add-notes "nota de contexto"` |
+| `chat` | Chatea interactivamente con el Gemelo Digital | `python main.py chat --user-id usuario_ejemplo` |
+| `chat --voice` | Chatea y escucha las respuestas habladas con su voz clonada | `python main.py chat --user-id usuario_ejemplo --voice --play` |
+| `tts` | Sintetiza cualquier texto arbitrario con la voz de un participante | `python main.py tts --user-id usuario_ejemplo --text "Bo mirá esto" --play` |
 
 ---
 

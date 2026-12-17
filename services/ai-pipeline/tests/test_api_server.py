@@ -18,8 +18,19 @@ from api.server import app
 
 
 @pytest.fixture
-def client():
-    return TestClient(app)
+def client(tmp_path, monkeypatch):
+    import api.server as server
+    from core.db import ProfilerRepository, init_database
+
+    db_path = str(tmp_path / "profiler.db")
+    init_database(db_path)
+    monkeypatch.setattr(server, "STORAGE_DIR", str(tmp_path))
+    monkeypatch.setattr(server, "AVATARS_DIR", str(tmp_path / "avatars"))
+    monkeypatch.setattr(server, "DB_PATH", db_path)
+    monkeypatch.setattr(server, "repo", ProfilerRepository(db_path))
+
+    with TestClient(app) as c:
+        yield c
 
 
 def test_api_status(client):

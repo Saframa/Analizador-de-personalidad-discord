@@ -67,13 +67,20 @@ def test_sqlite_init_and_repository(temp_db):
     assert len(stats["leaderboard"]) == 1
 
 
-def test_sqlite_sync(temp_db):
-    # Sincronizar storage real hacia temp_db
-    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    storage_dir = os.path.join(root_dir, "storage")
-    if os.path.exists(storage_dir):
-        res = sync_all(storage_dir, temp_db)
-        assert res["profiles_synced"] >= 1
-        repo = ProfilerRepository(temp_db)
-        users = repo.list_users()
-        assert len(users) >= 1
+def test_sqlite_sync(temp_db, tmp_path):
+    import shutil
+
+    # Crear storage aislado a partir del fixture oficial de perfil
+    fixtures_dir = os.path.join(os.path.dirname(__file__), "fixtures")
+    sample_profile = os.path.join(fixtures_dir, "sample_user_profile.json")
+    storage_dir = tmp_path / "storage"
+    profile_dir = storage_dir / "profiles" / "111111111111111111"
+    profile_dir.mkdir(parents=True)
+    shutil.copyfile(sample_profile, profile_dir / "profile.json")
+
+    res = sync_all(str(storage_dir), temp_db)
+    assert res["profiles_synced"] == 1
+    repo = ProfilerRepository(temp_db)
+    users = repo.list_users()
+    assert len(users) == 1
+    assert users[0]["user_id"] == "111111111111111111"
